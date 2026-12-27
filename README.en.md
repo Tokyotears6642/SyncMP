@@ -2,6 +2,8 @@
 
 **By [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
+**Source available for noncommercial use** · [License and distribution](#license-and-distribution)
+
 [Español](README.md) · [Contributing and building](CONTRIBUTING.en.md) · [Downloads](https://github.com/Tokyotears6642/SyncMP/releases) · [Discord: updates](https://discord.gg/UA5NXUMsGR)
 
 SyncMP is an ASI plugin for managing character-specific custom models in SA-MP, organizing local asset packs and accessing animation and interface tools. It displays custom skins, vehicles, weapons and accessories without replacing the original game files.
@@ -139,6 +141,14 @@ Close the chat input or an open dialog before using F9. Settings can be changed 
 - Edit `SyncMP.ini` while the game is closed or save settings through the configuration menu. `SafeMode=1` suspends replacements and the viewer. `LegacyFolder=0` stops SyncMP from reading custom_models.
 - If the menu does not work, check `SyncMP-inicio.log` next to gta_sa.exe and `SyncMP/SyncMP.log`. Look for Runtime activo, Interfaz lista and OK /syncmp.
 - Use trusted asset files and follow your server's rules.
+
+## License and distribution
+
+You may use, modify and share SyncMP's original code and compiled builds, including `SyncMP.asi`, for noncommercial purposes under the [PolyForm Noncommercial License 1.0.0](LICENSE). Selling SyncMP or a modified version, bundling it in a paid modpack or using it as part of a commercial service requires separate permission from the rights holders.
+
+When sharing a copy, include the [license](LICENSE) or its [official URL](https://polyformproject.org/licenses/noncommercial/1.0.0) and the copyright notice in [NOTICE](NOTICE). Keep the applicable [third-party notices](vendor/NOTICES.txt) for any components you distribute.
+
+Dependencies retain their own licenses. The SyncMP license grants no rights to GTA, SA-MP or any models and textures someone includes in a `.syncpack`.
 
 ## Development
 

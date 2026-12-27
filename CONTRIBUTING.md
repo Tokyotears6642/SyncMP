@@ -70,6 +70,8 @@ Las pruebas locales usan recursos sintéticos. Para cambios que afecten renderiz
 
 ## Enviar una contribución
 
+Al enviar un aporte de código propio, aceptás distribuirlo bajo la [PolyForm Noncommercial License 1.0.0](LICENSE) de SyncMP. Si incluís código de terceros, identificá su origen y licencia y comprobá que tenés permiso para distribuirlo en el proyecto.
+
 Si cambiás las animaciones, ejecutá también la [prueba de Pawn](server/README.md#prueba-automática). La tabla del cliente enumera nombres e índices de la [referencia de animaciones de open.mp](https://open.mp/docs/scripting/resources/animations). Usá los identificadores de SA-MP y comprobá su correspondencia con la biblioteca. Los datos de las animaciones siguen en el juego.
 
 1. Abrí un issue o describí con claridad el comportamiento que querés cambiar.

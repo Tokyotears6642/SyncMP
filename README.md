@@ -2,6 +2,8 @@
 
 **Por [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
+**Código disponible para uso no comercial** · [Licencia y distribución](#licencia-y-distribución)
+
 [English](README.en.md) · [Contribuir y compilar](CONTRIBUTING.md) · [Descargas](https://github.com/Tokyotears6642/SyncMP/releases) · [Discord: novedades](https://discord.gg/UA5NXUMsGR)
 
 SyncMP es un complemento ASI para gestionar modelos personalizados por personaje en SA-MP, organizar paquetes locales y disponer de herramientas de animación y ajustes de interfaz. Permite ver skins, vehículos, armas y accesorios personalizados sin sustituir los archivos originales del juego.
@@ -139,6 +141,14 @@ Si el chat o un diálogo están abiertos, cerralos antes de usar F9. El menú pe
 - Editá `SyncMP.ini` con el juego cerrado o usá **Configuración → Guardar configuración**. `SafeMode=1` suspende reemplazos y vista previa. `LegacyFolder=0` evita que SyncMP lea la carpeta custom_models.
 - Si el menú no funciona, revisá `SyncMP-inicio.log` junto a gta_sa.exe y `SyncMP/SyncMP.log`. Buscá Runtime activo, Interfaz lista y OK /syncmp.
 - Usá recursos de confianza y respetá las reglas del servidor.
+
+## Licencia y distribución
+
+Podés usar, modificar y compartir el código propio de SyncMP y sus compilaciones, incluido `SyncMP.asi`, con fines no comerciales según la [PolyForm Noncommercial License 1.0.0](LICENSE). Para vender SyncMP o una versión modificada, incluirlo en un modpack de pago o explotarlo como parte de un servicio comercial, necesitás una autorización aparte de los titulares de los derechos.
+
+Si compartís una copia, entregá también la [licencia](LICENSE) o su [enlace oficial](https://polyformproject.org/licenses/noncommercial/1.0.0) y el aviso de autoría de [NOTICE](NOTICE). Conservá los [avisos de terceros](vendor/NOTICES.txt) que correspondan a los componentes que distribuís.
+
+Las dependencias conservan sus propias licencias. La licencia de SyncMP tampoco otorga derechos sobre GTA, SA-MP ni los modelos y texturas que alguien incluya en un `.syncpack`.
 
 ## Desarrollo
 

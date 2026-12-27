@@ -70,6 +70,8 @@ Local tests use synthetic assets. For changes affecting rendering, animations, i
 
 ## Submitting a contribution
 
+By submitting original code, you agree to share it under SyncMP's [PolyForm Noncommercial License 1.0.0](LICENSE). If you include third-party code, identify its source and license and check that you have permission to distribute it in this project.
+
 If you change animation handling, run the [Pawn test](server/README.en.md#automated-test) as well. The client table lists names and indices from the [open.mp animation reference](https://open.mp/docs/scripting/resources/animations). Use SA-MP identifiers and check each against its library. Animation assets remain in the game.
 
 1. Open an issue or clearly describe the behavior you wish to change.
