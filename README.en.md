@@ -1,0 +1,132 @@
+# SyncMP 1.3.0
+
+**By [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
+
+[Español](README.md) · [Contributing and building](CONTRIBUTING.en.md) · [Downloads](https://github.com/Tokyotears6642/SyncMP/releases)
+
+SyncMP is an ASI plugin for managing character-specific custom models in SA-MP, organizing local asset packs and accessing animation, screenshot and interface tools. It displays custom skins, vehicles, weapons and accessories without replacing the original game files.
+
+## Installation
+
+1. Use 32-bit GTA San Andreas 1.0 US, a compatible ASI loader and SA-MP. The recognized SA-MP client builds are 0.3.DL-1, 0.3.7-R1, 0.3.7-R3-1 and 0.3.7-R5-1.
+2. With the game closed, download [SyncMP.asi](https://github.com/Tokyotears6642/SyncMP/releases/latest/download/SyncMP.asi) and [SHA256SUMS.txt](https://github.com/Tokyotears6642/SyncMP/releases/latest/download/SHA256SUMS.txt). In PowerShell, you can verify the file with `Get-FileHash .\SyncMP.asi -Algorithm SHA256` and compare the hash with the one in the release.
+3. Copy SyncMP.asi next to gta_sa.exe. Disable CodsMP and CodsMP_Autos if installed to avoid conflicts.
+4. Join a server and press **F9** or type **/syncmp**. SyncMP creates its configuration and folders when it first recognizes SA-MP.
+
+To update, close the game and replace only the ASI. Keep SyncMP.ini and the SyncMP folder to preserve your settings and library. To uninstall, remove SyncMP.asi while the game is closed.
+
+## Model library
+
+Create matching DFF and TXD file pairs with the same base name. The character name and server address below are examples. Paths are relative to the game folder.
+
+```text
+SyncMP/
+  Characters/
+    Alex_Example/
+      Skins/
+        default.dff
+        default.txd
+        46.dff
+        46.txd
+        formal.dff
+        formal.txd
+      Vehicles/
+        sultan.dff
+        sultan.txd
+      Weapons/
+        deagle.dff
+        deagle.txd
+      Accessories/
+        watch.dff
+        watch.txd
+        watch.ini
+  Global/Vehicles/infernus.dff
+  Global/Vehicles/infernus.txd
+  Plates/DEMO-123_sultan.dff
+  Plates/DEMO-123_sultan.txd
+  Servers/localhost_7777/Characters/Alex_Example/Skins/46.dff
+  Servers/localhost_7777/Characters/Alex_Example/Skins/46.txd
+  Inbox/
+  Packs/
+```
+
+- Skin selection uses the current ID (for example, `46`) and falls back to `default` when the pair is missing. Select an alias such as `formal` with `/syncoutfit formal`.
+- For the same asset key, precedence is Servers, Characters, Players, Packs and legacy folders. Global acts as a fallback. Lookups are case-insensitive and treat spaces and underscores equivalently.
+- Vehicles can be selected by driver and internal model name, or by license plate. When plate matching is enabled, a specific plate takes precedence over the driver. With persistence enabled, each client remembers the last driver it saw while the vehicle is loaded. A standalone TXD can also replace identically named textures.
+- Weapons support internal names and IDs (for example, `deagle` or `24`).
+- Accessories support up to 16 simultaneous objects per character. Use the menu to adjust their HAnim bone, position, rotation and scale. Local adjustments are saved in Settings/Accessories.
+- The library reindexes files every 4 seconds by default. Use `/rld` to reload manually. The cache budget and expiration are configurable through the menu.
+
+Replacements are visual. Every PC needs its own files and matching rules to display the same appearances. Manual outfit changes affect your own screen. Vehicles retain the game's physics, collision and ID. Moving parts, damage and tuning require compatible model hierarchies and materials.
+
+The viewer allows you to inspect, rotate, zoom with the mouse wheel and compare models. It supports TXD textures using DXT1, DXT3 and DXT5.
+
+## Local packs
+
+Copy a `.syncpack` file to `SyncMP/Inbox`, type `/rld` and open **F9 → Paquetes → Instalar** (Packages → Install). Review the contents and approve the installation. The catalog uses installed folders under Packs. Installation is local and requires explicit consent.
+
+You can also create, verify and manage packs with the Python 3.11 CLI. From the repository root:
+
+```powershell
+$R = "C:\Games\GTA San Andreas\SyncMP"
+py -3.11 service/syncmp.py --root $R pack-skin "model.dff" "texture.txd" "Alex.syncpack" --nick Alex_Example --name Skin --author Example --version 1.0
+py -3.11 service/syncmp.py --root $R inspect "Alex.syncpack"
+py -3.11 service/syncmp.py --root $R install "Alex.syncpack" --consent
+py -3.11 service/syncmp.py --root $R list
+```
+
+Adjust paths and names to your files. To update an installed pack, use `install` with `--consent --update`. To remove it, use `remove Alex_Example`. Packs with a legacy external origin remain inactive and protected from replacement. Explicitly remove them before replacing them with local packs.
+
+## Animations
+
+| Command | Function |
+| --- | --- |
+| `/copyanim` | Copy the nearest player on foot within 15 meters. |
+| `/copyanim ID` | Copy the specified player's animation within 15 m while on foot. |
+| `/animinfo [ID]` | Inspect the specified player or the nearest player. Enter your own ID to check yourself. |
+| `/lastanim` | Replay the last copied animation. |
+
+**Try it with a friend.** If player 24 is waving, enter `/animinfo 24`, then `/copyanim 24`. Your friend can stop waving. Press Space to cancel your copy and use `/lastanim` to replay it.
+
+**With the Pawn module.** The server applies the copied gesture so nearby players can see it even without the ASI. Press Space (sprint on foot) or use `/stopanim` to cancel. See the [server integration guide](server/README.en.md) to enable this mode.
+
+**Other servers.** SyncMP recognizes a selection of roleplay gestures. The ASI plays the gesture locally and leaves the server's `/stopanim` command intact. Visibility to others depends on server and client synchronization. Only use it where allowed. Falling, death and driving states are excluded.
+
+## Local data
+
+Chat logging to `logs` is on by default. To disable it, set `Enabled=false` under `[ChatLogging]` in `SyncMP.ini`. F8 saves screenshots. Review logs before attaching them to a bug report. SyncMP has no external model sharing service.
+
+The distribution omits game imagery and assets. To use your own viewer background, save a headerless, top-down 612 × 432, 24-bit BGR image as `SyncMP/Settings/castillo.bgr`.
+
+## Client commands
+
+| Command | Function |
+| --- | --- |
+| F9 / `/syncmp` | Open or close the menu. |
+| `/syncoutfit formal`, `/syncoutfit auto` | Select an outfit or restore automatic skin selection. |
+| `/syncskin [nick or ID]` | Check the skin ID of a character in range. |
+| `/syncmodel Alex_Example formal`, `/syncmodel Alex_Example off` | Apply or remove a local appearance override. |
+| `/model name`, `/model off` | Select your own model or restore automatic selection. |
+| `/fmodel player model`, `/fmodel player off` | Select or restore another player's local model. |
+| `/pedmodels`, `/cmodels`, `/carpreview sultan` | Open the character, library or vehicle viewer. |
+| `/rld`, `/reloadmodels`, `/syncreload` | Reload settings and catalog. |
+| `/syncoff`, `/syncdebug` | Toggle model replacements and display diagnostics. |
+| F8 / `/syncshot` | Save a screenshot. |
+| `/screens`, `/screens hq`, `/screens dual` | Configure screenshot formats and settings. |
+| `/skinid player`, `/modelinfo ID` | Inspect skin and model information. |
+| `/optim 0-3`, `/cachereloading` | Configure inactive model unloading and change monitoring. |
+| `/phoneanim on`, `/phoneanim off` | Toggle the visual phone animation in a vehicle. |
+| `/debuglog`, `/fastquit`, `/sq` | Toggle detailed logging, enable quick exit or request a normal shutdown. |
+
+Close the chat input or an open dialog before using F9. Settings can be changed and saved through the menu. Some features depend on the client version. Commands previously registered by other plugins may retain their own behavior.
+
+## Settings, privacy and diagnostics
+
+- F7 remains available for chat, F8 saves screenshots and F10 temporarily hides UI elements. The initial frame limit is 60 FPS.
+- Edit `SyncMP.ini` while the game is closed or save settings through the configuration menu. `SafeMode=1` suspends replacements and the viewer. `LegacyFolder=0` stops SyncMP from reading custom_models.
+- If the menu does not work, check `SyncMP-inicio.log` next to gta_sa.exe and `SyncMP/SyncMP.log`. Look for Runtime activo, Interfaz lista and OK /syncmp.
+- Use trusted asset files and follow your server's rules.
+
+## Development
+
+The [build and contribution guide](CONTRIBUTING.en.md) covers building the x86 ASI and running local tests. Third-party notices are available in [vendor/NOTICES.txt](vendor/NOTICES.txt).
