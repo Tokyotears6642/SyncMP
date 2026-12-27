@@ -14,9 +14,9 @@ class SyncError(Exception):
     """An input, policy or operation error safe to show to the user."""
 
 
-MAX_ARCHIVE = 32 * 1024 * 1024
+MAX_ARCHIVE = 80 * 1024 * 1024
 MAX_CONTENT = 64 * 1024 * 1024
-MAX_RESOURCE = 16 * 1024 * 1024
+MAX_RESOURCE = 32 * 1024 * 1024
 MAX_PREVIEW = 2 * 1024 * 1024
 MAX_FILES = 256
 NICK_PATTERN = re.compile(r"[A-Za-z0-9_$@.\[\]()=\-]{1,24}")

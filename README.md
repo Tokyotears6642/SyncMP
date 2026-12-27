@@ -1,8 +1,8 @@
-# SyncMP 1.3.0
+# SyncMP 1.4.0
 
 **Por [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
-[English](README.en.md) · [Contribuir y compilar](CONTRIBUTING.md) · [Descargas](https://github.com/Tokyotears6642/SyncMP/releases)
+[English](README.en.md) · [Contribuir y compilar](CONTRIBUTING.md) · [Descargas](https://github.com/Tokyotears6642/SyncMP/releases) · [Discord: novedades](https://discord.gg/UA5NXUMsGR)
 
 SyncMP es un complemento ASI para gestionar modelos personalizados por personaje en SA-MP, organizar paquetes locales y disponer de herramientas de animación, capturas y ajustes de interfaz. Permite ver skins, vehículos, armas y accesorios personalizados sin sustituir los archivos originales del juego.
 
@@ -46,6 +46,8 @@ SyncMP/
   Plates/DEMO-123_sultan.txd
   Servers/localhost_7777/Characters/Alex_Example/Skins/46.dff
   Servers/localhost_7777/Characters/Alex_Example/Skins/46.txd
+  Covers/
+  Exports/
   Inbox/
   Packs/
 ```
@@ -63,7 +65,18 @@ El visor permite inspeccionar el modelo, rotarlo, acercarlo con la rueda y compa
 
 ## Paquetes locales
 
-Copiá el archivo `.syncpack` a `SyncMP/Inbox`, escribí `/rld` y abrí **F9 → Paquetes → Instalar**. Revisá el contenido y autorizá la instalación. El catálogo utiliza las carpetas instaladas bajo Packs. La instalación es local y requiere consentimiento explícito.
+Podés armar un paquete completo desde el juego, sin instalar Python. Cada paquete corresponde a un personaje. Si solo querés compartir un auto, alcanza con marcarlo en **Autos**.
+
+1. Abrí **F9 → Paquetes → Crear paquete** y elegí un personaje de tu biblioteca.
+2. Seleccioná individualmente las skins, vehículos, armas y accesorios que querés incluir.
+3. Completá nombre, autor y versión. Opcionalmente, elegí una portada JPG o PNG de hasta **2 MiB**, guardada en `SyncMP\Covers`.
+4. Revisá el tamaño y pulsá **Exportar .syncpack**. Con **Abrir Exports** encontrás el archivo en `SyncMP\Exports`. Compartí solo ese archivo con tu amigo. Si el nombre ya existe, se guarda otra copia numerada.
+
+![Creación de un paquete de vehículo en F9](docs/crear-paquete.png)
+
+**Para recibirlo**, copiá el `.syncpack` a `SyncMP\Inbox`, escribí `/rld` y abrí **F9 → Paquetes → Instalar paquetes**. Elegí **Instalar** junto al archivo y confirmá si confiás en su origen. Revisá el nick antes de reemplazar un paquete. Si ya tenías archivos del mismo modelo en **Characters** o **Servers**, esos archivos siguen teniendo prioridad.
+
+El exportador nativo crea un ZIP sin compresión (método Store). Los límites son **80 MiB por archivo .syncpack**, **64 MiB de contenido total** y **32 MiB por recurso**. Para instalar paquetes grandes, el destinatario necesita **SyncMP 1.4.0 o posterior**. SyncMP no envía los paquetes a otros jugadores.
 
 También podés crear, verificar o administrar paquetes con la CLI de Python 3.11. Desde la raíz del repositorio:
 
@@ -95,6 +108,8 @@ Ajustá las rutas y los nombres a tus archivos. Para actualizar un paquete, usá
 ## Datos locales
 
 El registro del chat en `logs` está activo por defecto. Para desactivarlo, en la sección `[ChatLogging]` de `SyncMP.ini` poné `Enabled=false`. Las capturas se guardan al usar F8. Evitá subir registros sin revisar a un informe de errores. El complemento no incluye un servicio externo de intercambio de modelos.
+
+Una vez por sesión de juego, después de conectar a un servidor, SyncMP consulta anónimamente la última versión pública mediante GitHub REST: `GET /repos/Tokyotears6642/SyncMP/releases/latest`. Solo consulta metadatos de la publicación; no sube archivos ni instala actualizaciones automáticamente. Sin conexión muestra un mensaje neutral. Para desactivar la consulta, poné `CheckUpdates=0` en la sección `[SyncMP]` de `SyncMP.ini`. Las novedades también se publican en [Discord](https://discord.gg/UA5NXUMsGR).
 
 La distribución omite imágenes y recursos del juego. Para usar un fondo propio en el visor, guardá `SyncMP/Settings/castillo.bgr` en formato BGR de 24 bits, 612 × 432, sin cabecera, con las filas de arriba hacia abajo.
 

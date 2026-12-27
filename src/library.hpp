@@ -55,6 +55,7 @@ inline std::string resource(std::string cat,std::string owner,std::string id){
 }
 struct Library {
     std::map<std::string,Asset> all;
+    std::map<std::string,std::pair<fs::path,uint64_t>> covers;
     std::map<std::string,std::vector<std::string>> adornments;
     std::map<int,std::string> kinds;
     std::vector<std::string> warnings;
@@ -80,6 +81,13 @@ struct Library {
         if(auto i=all.find(a.key);i!=all.end()&&i->second.priority>=a.priority)return;
         if(!a.txd.empty()){
             if(!fs::is_regular_file(a.txd)){warnings.push_back("Falta TXD: "+a.name);return;}
+            // Export only the active attachment settings, never an unrelated model INI.
+            if(a.cat=="accessories"){
+                if(fs::is_regular_file(a.ini))transform(a.ini,a.mount);
+                auto custom=base/"Settings"/"Accessories"/(slug(a.nick)+"--"+slug(a.name)+".ini");
+                if(fs::is_regular_file(custom)){transform(custom,a.mount);a.ini=custom;}
+                else if(!fs::is_regular_file(a.ini))a.ini.clear();
+            }else a.ini.clear();
             int j=0;
             for(auto& p:{a.dff,a.txd,a.ini}){
                 if(!p.empty()&&fs::is_regular_file(p)){
@@ -87,10 +95,6 @@ struct Library {
                 }++j;
             }
             a.mount.key=a.key;
-            if(a.cat=="accessories"){
-                transform(a.ini,a.mount);
-                transform(base/"Settings"/"Accessories"/(slug(a.nick)+"--"+slug(a.name)+".ini"),a.mount);
-            }
         }
         all.insert_or_assign(a.key,std::move(a));
     }
@@ -201,6 +205,15 @@ struct Library {
         each(root/"Inbox",[&](const auto& e){
             if(!e.is_regular_file()||fold(e.path().extension().string())!=".syncpack")return;
             Asset a;a.cat="inbox";a.name=e.path().filename().string();a.key="inbox/"+fold(a.name);a.dff=e.path();add(std::move(a));
+        });
+        each(root/"Covers",[&](const auto& e){
+            std::error_code ec;
+            if(!e.is_regular_file(ec) || (GetFileAttributesW(e.path().c_str())&FILE_ATTRIBUTE_REPARSE_POINT))return;
+            const auto ext=e.path().extension().wstring();
+            if(_wcsicmp(ext.c_str(),L".jpg") && _wcsicmp(ext.c_str(),L".jpeg") && _wcsicmp(ext.c_str(),L".png"))return;
+            const auto name=e.path().filename().u8string();
+            const auto size=e.file_size(ec);
+            if(!ec)covers.emplace(std::string(name.begin(),name.end()),std::make_pair(e.path(),size));
         });
         for(auto& [k,a]:all)if(a.cat=="accessories")adornments[fold(a.nick)].push_back(k);
     }

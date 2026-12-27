@@ -36,7 +36,7 @@ inline bool stockVehicleDefaults(const std::filesystem::path& path,const void* d
             if(line.empty())continue;
             if(line.front()=='['&&line.back()==']')group=line;
             // Obsolete defaults must not prevent migration of a stock INI.
-            else if(group=="[SyncMP]"&&line=="AutoSync=0")continue;
+            else if(group=="[SyncMP]"&&(line=="AutoSync=0"||line=="CheckUpdates=1"))continue;
             else if(group=="[Internal]"&&line=="AutoUpdatePacks=true")continue;
             else rows.emplace(group,line);
         }
@@ -59,6 +59,7 @@ inline bool ensureDefaults(HMODULE module,const std::filesystem::path& target){
         static constexpr Entry added[]={
             {L"SyncMP",L"PersistentVehicles",L"1"},
             {L"SyncMP",L"VehicleDefaultsVersion",L"1"},
+            {L"SyncMP",L"CheckUpdates",L"1"},
             {L"General",L"CustomUIColors",L"false"},
             {L"Enhancements",L"ImprovedBuildingRemoval",L"true"},
             {L"Enhancements",L"BetterBuildingRemoval",L"false"},

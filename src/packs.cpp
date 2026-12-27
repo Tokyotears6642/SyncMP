@@ -21,8 +21,8 @@ namespace {
 using Json = nlohmann::json;
 using Bytes = std::vector<unsigned char>;
 using Files = std::map<std::string, Bytes>;
-constexpr size_t maxArchive = 32 * 1024 * 1024, maxContent = 64 * 1024 * 1024;
-constexpr size_t maxResource = 16 * 1024 * 1024, maxMeta = 256 * 1024;
+constexpr size_t maxArchive = 80 * 1024 * 1024, maxContent = 64 * 1024 * 1024;
+constexpr size_t maxResource = 32 * 1024 * 1024, maxMeta = 256 * 1024;
 constexpr size_t maxFiles = 256;
 constexpr auto manifestName = "manifest.json";
 constexpr auto metaName = ".syncmp.json";
@@ -156,7 +156,7 @@ void resource(const std::string& path, const Bytes& data) {
     }
 }
 
-void pairs(const Files& files) {
+template<class Inventory> void pairs(const Inventory& files) {
     std::map<std::string, std::set<std::string>> stems;
     for (const auto& [path, data] : files) {
         if (preview(path)) continue;
@@ -553,6 +553,234 @@ fs::path workspace(const fs::path& local, const std::string& prefix) {
     throw std::runtime_error("No se pudo crear directorio temporal.");
 }
 
+bool samePart(const std::wstring& a, const std::wstring& b) {
+    return CompareStringOrdinal(a.c_str(), int(a.size()), b.c_str(), int(b.size()), TRUE) == CSTR_EQUAL;
+}
+
+std::vector<std::wstring> relativeParts(const fs::path& path, const fs::path& base) {
+    auto part = path.begin();
+    for (const auto& expected : base) {
+        if (part == path.end() || !samePart(part->wstring(), expected.wstring())) return {};
+        ++part;
+    }
+    std::vector<std::wstring> parts;
+    for (; part != path.end(); ++part) {
+        auto text = part->wstring();
+        need(!text.empty() && text.back() != L'.' && text.back() != L' ' &&
+             text.find_first_of(L":<>\"|?*") == text.npos, "Ruta de origen insegura.");
+        parts.push_back(std::move(text));
+    }
+    return parts;
+}
+
+fs::path librarySource(const fs::path& root, const ExportFile& entry) {
+    auto path = checked(entry.source, false);
+    auto slash = entry.path.find('/'), dot = entry.path.rfind('.');
+    auto cat = utf16(entry.path.substr(0, slash)), ext = utf16(entry.path.substr(dot));
+    need(samePart(path.extension().wstring(), ext), "La extension del origen no coincide.");
+    auto p = relativeParts(path, root);
+    auto at = [&](size_t i, const wchar_t* text) { return i < p.size() && samePart(p[i], text); };
+    auto folder = [&](size_t i) {
+        return (p.size() == i + 2 && samePart(p[i], cat)) ||
+               (p.size() == i + 1 && cat == L"Skins" && samePart(path.stem().wstring(), L"skin"));
+    };
+    bool allowed = (at(0, L"Global") && folder(1)) ||
+                   ((at(0, L"Characters") || at(0, L"Players") || at(0, L"Packs")) && folder(2)) ||
+                   (at(0, L"Plates") && p.size() == 2 && cat == L"Vehicles") ||
+                   (at(0, L"Servers") && ((at(2, L"Global") && folder(3)) ||
+                    (at(2, L"Characters") && folder(4)) ||
+                    (at(2, L"Plates") && p.size() == 4 && cat == L"Vehicles"))) ||
+                   (at(0, L"Settings") && at(1, L"Accessories") && p.size() == 3 &&
+                    cat == L"Accessories" && ext == L".ini");
+    if (allowed && at(0, L"Packs")) {
+        auto metadata = root / p[0] / p[1] / metaName;
+        if (present(metadata)) {
+            auto meta = parse(readFile(metadata, maxMeta));
+            need(meta.is_object() && (!meta.contains("origin") || meta["origin"].is_null() || meta["origin"] == ""),
+                 "El pack remoto no esta disponible para exportar.");
+        }
+    }
+    if (p.empty()) {
+        auto legacy = relativeParts(path, root.parent_path());
+        allowed = legacy.size() >= 2 && (samePart(legacy[0], L"custom_models") ||
+                                         samePart(legacy[0], L"custom_vehicles"));
+    }
+    need(allowed, "El archivo seleccionado no pertenece a la biblioteca de SyncMP.");
+    return path;
+}
+
+void append16(Bytes& data, uint16_t value) {
+    data.push_back(static_cast<unsigned char>(value));
+    data.push_back(static_cast<unsigned char>(value >> 8));
+}
+
+void append32(Bytes& data, uint32_t value) {
+    append16(data, static_cast<uint16_t>(value));
+    append16(data, static_cast<uint16_t>(value >> 16));
+}
+
+class StoredZip {
+    const Handle& file;
+    uint32_t offset = 0;
+    struct Entry { std::string path; uint32_t crc, size, offset; };
+    std::vector<Entry> entries;
+
+    void write(const Bytes& bytes) {
+        DWORD written = 0;
+        need(bytes.size() <= maxArchive - offset, "El syncpack supera 80 MiB.");
+        need(WriteFile(file, bytes.data(), DWORD(bytes.size()), &written, nullptr) && written == bytes.size(),
+             "No se pudo escribir el syncpack.");
+        offset += written;
+    }
+
+public:
+    explicit StoredZip(const Handle& output) : file(output) {}
+
+    void add(const std::string& path, const Bytes& data) {
+        Entry entry{path, crc32(data), uint32_t(data.size()), offset};
+        Bytes header;
+        append32(header, 0x04034b50);
+        append16(header, 20); // required version
+        append16(header, 0);  // flags
+        append16(header, 0);  // stored
+        append16(header, 0);  // time
+        append16(header, 33); // 1980-01-01
+        append32(header, entry.crc);
+        append32(header, entry.size);
+        append32(header, entry.size);
+        append16(header, uint16_t(path.size()));
+        append16(header, 0);
+        header.insert(header.end(), path.begin(), path.end());
+        write(header);
+        write(data);
+        entries.push_back(std::move(entry));
+    }
+
+    void finish() {
+        auto central = offset;
+        for (const auto& entry : entries) {
+            Bytes header;
+            append32(header, 0x02014b50);
+            append16(header, 20);
+            append16(header, 20);
+            append16(header, 0);
+            append16(header, 0);
+            append16(header, 0);
+            append16(header, 33);
+            append32(header, entry.crc);
+            append32(header, entry.size);
+            append32(header, entry.size);
+            append16(header, uint16_t(entry.path.size()));
+            append16(header, 0); // extra
+            append16(header, 0); // comment
+            append16(header, 0); // disk
+            append16(header, 0); // internal attributes
+            append32(header, 0); // external attributes
+            append32(header, entry.offset);
+            header.insert(header.end(), entry.path.begin(), entry.path.end());
+            write(header);
+        }
+        Bytes end;
+        append32(end, 0x06054b50);
+        append16(end, 0);
+        append16(end, 0);
+        append16(end, uint16_t(entries.size()));
+        append16(end, uint16_t(entries.size()));
+        append32(end, offset - central);
+        append32(end, central);
+        append16(end, 0);
+        write(end);
+        need(FlushFileBuffers(file), "No se pudo guardar el syncpack.");
+    }
+};
+
+std::wstring exportName(const std::string& nick, const std::string& version) {
+    auto safe = utf16(version);
+    for (auto& c : safe) {
+        if (!((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+              (c >= L'0' && c <= L'9') || c == L'.' || c == L'-' || c == L'_')) c = L'_';
+    }
+    return utf16(nick) + L"-" + safe;
+}
+
+fs::path exportImpl(const fs::path& input, const ExportRequest& request) {
+    auto root = checked(input, false);
+    directory(root);
+    auto nick = request.nick;
+    std::replace(nick.begin(), nick.end(), ' ', '_');
+    need(validNick(nick), "Nick no valido.");
+    display(request.name, 120);
+    display(request.author, 120);
+    display(request.version, 64);
+    need(request.files.size() <= maxFiles, "Demasiados archivos seleccionados.");
+    std::map<std::string, fs::path> sources;
+    std::set<std::string> seen;
+    for (const auto& entry : request.files) {
+        need(!preview(entry.path), "La vista previa debe seleccionarse por separado.");
+        resourcePath(entry.path);
+        need(seen.insert(fold(entry.path)).second, "Nombres de recursos duplicados.");
+        sources.emplace(entry.path, librarySource(root, entry));
+    }
+    pairs(sources);
+    Json cover = nullptr;
+    if (!request.preview.empty()) {
+        auto path = checked(request.preview, false);
+        auto relative = relativeParts(path, root / "Covers");
+        auto ext = path.extension().wstring();
+        need(!relative.empty() && (samePart(ext, L".png") || samePart(ext, L".jpg") || samePart(ext, L".jpeg")),
+             "Selecciona una vista previa PNG o JPEG de la carpeta Covers.");
+        auto name = samePart(ext, L".png") ? "preview.png" : "preview.jpg";
+        cover = name;
+        sources.emplace(name, path);
+    }
+    need(sources.size() <= maxFiles, "Demasiados archivos seleccionados.");
+
+    auto exports = checked(root / "Exports", true);
+    auto work = workspace(exports, ".export-");
+    auto temporary = work / "pack.tmp";
+    try {
+        {
+            Handle file(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                    FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+            regularHandle(file);
+            StoredZip zip(file);
+            Json manifest = {{"format", 1}, {"nick", nick}, {"name", request.name}, {"author", request.author},
+                             {"version", request.version}, {"preview", cover}, {"files", Json::array()}};
+            size_t total = 0;
+            for (const auto& [path, source] : sources) {
+                auto limit = preview(path) ? size_t(2 * 1024 * 1024) : path.ends_with(".ini") ? size_t(4096) : maxResource;
+                auto data = readFile(source, std::min(limit, maxContent - total));
+                resource(path, data);
+                total += data.size();
+                manifest["files"].push_back({{"path", path}, {"size", data.size()}, {"sha256", sha256(data)}});
+                zip.add(path, data);
+            }
+            auto text = manifest.dump();
+            need(text.size() <= 128 * 1024 && text.size() <= maxContent - total,
+                 "El contenido del syncpack supera el limite permitido.");
+            zip.add(manifestName, Bytes(text.begin(), text.end()));
+            zip.finish();
+        }
+        auto base = exportName(nick, request.version);
+        for (unsigned i = 1; i <= 10000; ++i) {
+            auto name = base + (i == 1 ? L"" : L"-" + std::to_wstring(i)) + L".syncpack";
+            auto output = exports / name;
+            if (MoveFileExW(temporary.c_str(), output.c_str(), MOVEFILE_WRITE_THROUGH)) {
+                discard(work);
+                return output;
+            }
+            auto error = GetLastError();
+            need(error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS ||
+                 GetFileAttributesW(output.c_str()) != INVALID_FILE_ATTRIBUTES,
+                 "No se pudo guardar el syncpack en Exports.");
+        }
+        throw std::runtime_error("No se pudo elegir un nombre libre para el syncpack.");
+    } catch (...) {
+        discard(work);
+        throw;
+    }
+}
+
 void recover(const fs::path& path, const fs::path& packs) {
     directory(path);
     auto backup = path / "old", journalFile = path / "journal.json";
@@ -651,6 +879,12 @@ bool removeImpl(const fs::path& root, const std::string& nick) {
     discard(work);
     return true;
 }
+}
+
+fs::path exportPack(const fs::path& root, const ExportRequest& request) {
+    try { return exportImpl(root, request); }
+    catch (const Json::exception&) { throw std::runtime_error("JSON o metadatos invalidos."); }
+    catch (const fs::filesystem_error&) { throw std::runtime_error("No se pudo acceder a la biblioteca o a Exports."); }
 }
 
 bool install(const fs::path& root, const fs::path& archive) {

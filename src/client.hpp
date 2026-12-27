@@ -17,7 +17,7 @@ bool connected();
 bool playing();
 bool inputOpen();
 void cursor(bool show);
-void chat(const std::string& msg);
+void chat(const std::string& msg,bool welcome=false);
 bool command(const char* name,Cmd callback);
 std::string server();
 Person person(void* ped);

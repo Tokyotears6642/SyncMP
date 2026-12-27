@@ -1,8 +1,8 @@
-# SyncMP 1.3.0
+# SyncMP 1.4.0
 
 **By [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
-[Español](README.md) · [Contributing and building](CONTRIBUTING.en.md) · [Downloads](https://github.com/Tokyotears6642/SyncMP/releases)
+[Español](README.md) · [Contributing and building](CONTRIBUTING.en.md) · [Downloads](https://github.com/Tokyotears6642/SyncMP/releases) · [Discord: updates](https://discord.gg/UA5NXUMsGR)
 
 SyncMP is an ASI plugin for managing character-specific custom models in SA-MP, organizing local asset packs and accessing animation, screenshot and interface tools. It displays custom skins, vehicles, weapons and accessories without replacing the original game files.
 
@@ -46,6 +46,8 @@ SyncMP/
   Plates/DEMO-123_sultan.txd
   Servers/localhost_7777/Characters/Alex_Example/Skins/46.dff
   Servers/localhost_7777/Characters/Alex_Example/Skins/46.txd
+  Covers/
+  Exports/
   Inbox/
   Packs/
 ```
@@ -63,7 +65,18 @@ The viewer allows you to inspect, rotate, zoom with the mouse wheel and compare 
 
 ## Local packs
 
-Copy a `.syncpack` file to `SyncMP/Inbox`, type `/rld` and open **F9 → Paquetes → Instalar** (Packages → Install). Review the contents and approve the installation. The catalog uses installed folders under Packs. Installation is local and requires explicit consent.
+You can build a package in the game without installing Python. Each package belongs to one character. To share just one vehicle, select it under **Autos**.
+
+1. Open **F9 → Paquetes → Crear paquete** (Packages → Create package) and choose one character from your library.
+2. Select individual skins, vehicles, weapons and accessories to include.
+3. Enter the package name, author and version. Optionally, choose a JPG or PNG cover of up to **2 MiB** from `SyncMP\Covers`.
+4. Review the size and click **Exportar .syncpack** (Export .syncpack). Use **Abrir Exports** to find the file in `SyncMP\Exports`. Share just that file with your friend. If the name already exists, SyncMP saves a numbered copy.
+
+![Creating a vehicle package in F9](docs/crear-paquete.png)
+
+**To receive a package**, copy the `.syncpack` to `SyncMP\Inbox`, type `/rld` and open **F9 → Paquetes → Instalar paquetes** (Packages → Install packages). Click **Instalar** next to the file and confirm if you trust its source. Check the nickname before replacing a package. Existing files for the same model in **Characters** or **Servers** still take priority.
+
+The native exporter creates an uncompressed ZIP (Store method). Limits are **80 MiB per .syncpack archive**, **64 MiB of total content** and **32 MiB per resource**. Recipients need **SyncMP 1.4.0 or later** to install large packages. SyncMP does not send packages to other players.
 
 You can also create, verify and manage packs with the Python 3.11 CLI. From the repository root:
 
@@ -95,6 +108,8 @@ Adjust paths and names to your files. To update an installed pack, use `install`
 ## Local data
 
 Chat logging to `logs` is on by default. To disable it, set `Enabled=false` under `[ChatLogging]` in `SyncMP.ini`. F8 saves screenshots. Review logs before attaching them to a bug report. SyncMP has no external model sharing service.
+
+Once per game session, after connecting to a server, SyncMP anonymously checks the latest public version through GitHub REST: `GET /repos/Tokyotears6642/SyncMP/releases/latest`. It requests release metadata only; it does not upload files or install updates automatically. When offline, it displays a neutral message. To disable the check, set `CheckUpdates=0` under `[SyncMP]` in `SyncMP.ini`. Updates are also announced on [Discord](https://discord.gg/UA5NXUMsGR).
 
 The distribution omits game imagery and assets. To use your own viewer background, save a headerless, top-down 612 × 432, 24-bit BGR image as `SyncMP/Settings/castillo.bgr`.
 

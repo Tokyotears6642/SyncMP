@@ -1,4 +1,4 @@
-# Contributing to and building SyncMP
+# Contributing to and building SyncMP 1.4.0
 
 [Español](CONTRIBUTING.md) · [Back to README](README.en.md)
 
@@ -41,8 +41,13 @@ This script checks character- and server-specific library selection, vehicle per
 
 ```powershell
 .\tests\test_packs.cmd
+.\tests\test_updates.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+For exporter changes, check individual asset selection from one character, metadata, the optional JPG/PNG cover of up to 2 MiB and ZIP Store export. Verify the limits of 80 MiB per archive, 64 MiB of total content and 32 MiB per resource, and local installation through Inbox. Large packages require recipients running SyncMP 1.4.0 or later. The [usage guide](README.en.md#local-packs) covers manual sharing.
+
+`tests\test_updates.cmd` checks release metadata handling. When changing this flow, preserve the anonymous check once per session after connecting, the `CheckUpdates=0` opt-out under `[SyncMP]`, the neutral offline message and the absence of uploads and automatic installation.
 
 Local tests use synthetic assets. For changes affecting rendering, animations, input or client-specific patches, test the ASI in GTA SA 1.0 US and the corresponding SA-MP client build. Report the client versions tested and the observed behavior.
 

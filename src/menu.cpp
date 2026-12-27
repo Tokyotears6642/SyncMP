@@ -23,6 +23,8 @@
 #include <cstdlib>
 #include <cwchar>
 #include <limits>
+#include <optional>
+#include <set>
 #include <string_view>
 #include <utility>
 
@@ -75,6 +77,12 @@ Item removing;
 bool askRemove = false;
 Item installing;
 bool askInstall = false;
+struct PackForm {
+    std::string nick, cover;
+    std::set<std::string> keys;
+    char name[481]{}, author[481]{}, version[257]{"1.0.0"};
+} packForm;
+std::optional<PackDraft> pendingExport;
 bool ignoreHotkeyUp = false;
 bool menuKeyDown = false;
 bool previewPending = false;
@@ -770,7 +778,7 @@ void modelBrowser() {
     ImGui::EndChild();
 }
 
-void packBrowser() {
+void installedPacks() {
     size_t installed = 0, incoming = 0;
     for (const Item& item : state.items) {
         if (item.category == "packs") ++installed;
@@ -832,6 +840,263 @@ void packBrowser() {
         ImGui::SameLine();
         if (ImGui::Button("Cancelar", v(104, 32))) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
+    }
+}
+
+constexpr uint64_t MiB = 1024ull * 1024;
+constexpr uint64_t packLimit = 64 * MiB, coverLimit = 2 * MiB;
+constexpr const char* packGroups[] = {"Skins", "Autos", "Armas", "Accesorios"};
+
+std::string packOwner(std::string name) {
+    std::replace(name.begin(), name.end(), ' ', '_');
+    return fold(std::move(name));
+}
+
+bool packAsset(const Item& item) {
+    return item.exportable && !item.nick.empty() && item.nick != "*" &&
+        (item.category == "skins" || item.category == "vehicles" ||
+         item.category == "weapons" || item.category == "accessories");
+}
+
+bool metadataValid(const char* value, size_t limit) {
+    const auto chars = wide(value);
+    size_t count = 0;
+    bool nonspace = false;
+    for (wchar_t c : chars) {
+        if (c < 32 || c == 127) return false;
+        if (c < 0xdc00 || c > 0xdfff) ++count;
+        WORD type = 0;
+        GetStringTypeW(CT_CTYPE1, &c, 1, &type);
+        if (!(type & C1_SPACE)) nonspace = true;
+    }
+    return nonspace && count <= limit;
+}
+
+std::string sizeLabel(uint64_t bytes) {
+    char buffer[40];
+    if (bytes >= MiB) std::snprintf(buffer, sizeof(buffer), "%.1f MiB", double(bytes) / MiB);
+    else std::snprintf(buffer, sizeof(buffer), "%.0f KiB", double(bytes) / 1024);
+    return buffer;
+}
+
+void draftFields(const std::vector<std::string>& nicks) {
+    strongText("Datos del paquete");
+    smallText("Personaje (nick)");
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##pack-nick", packForm.nick.empty() ? "Elegí un personaje..." : packForm.nick.c_str())) {
+        for (const auto& nick : nicks) {
+            const bool selected = packOwner(nick) == packOwner(packForm.nick);
+            if (ImGui::Selectable(nick.c_str(), selected) && !selected) {
+                packForm.nick = nick;
+                packForm.keys.clear();
+            }
+            if (selected) ImGui::SetItemDefaultFocus();
+        }
+        if (nicks.empty()) smallText("No hay personajes disponibles.");
+        ImGui::EndCombo();
+    }
+    if (nicks.empty()) {
+        ImGui::PushTextWrapPos(0);
+        smallText("Agregá los modelos del personaje a la biblioteca y recargá el catálogo.", amber);
+        ImGui::PopTextWrapPos();
+    }
+    smallText("Nombre");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##pack-name", "Nombre del paquete", packForm.name, sizeof(packForm.name));
+    smallText("Autor");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##pack-author", "Tu nombre o alias", packForm.author, sizeof(packForm.author));
+    smallText("Versión");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputText("##pack-version", packForm.version, sizeof(packForm.version));
+    ImGui::Dummy(v(0, 4));
+    ImGui::Separator();
+    strongText("Portada (opcional)");
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##pack-cover", packForm.cover.empty() ? "Sin portada" : packForm.cover.c_str())) {
+        if (ImGui::Selectable("Sin portada", packForm.cover.empty())) packForm.cover.clear();
+        for (const auto& cover : state.covers) {
+            ImGui::PushID(cover.first.c_str());
+            const bool selected = packForm.cover == cover.first;
+            const auto label = cover.first + "  ·  " + sizeLabel(cover.second) + "##cover";
+            if (ImGui::Selectable(label.c_str(), selected)) packForm.cover = cover.first;
+            if (selected) ImGui::SetItemDefaultFocus();
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::PushTextWrapPos(0);
+    smallText("JPG o PNG de hasta 2 MiB en SyncMP\\Covers.");
+    ImGui::PopTextWrapPos();
+    const float coverButtons = ImGui::CalcTextSize("Abrir Covers").x + ImGui::CalcTextSize("Recargar").x +
+        4 * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x;
+    const bool sameLine = ImGui::GetContentRegionAvail().x >= coverButtons;
+    if (ImGui::Button("Abrir Covers")) enqueue("covers");
+    if (sameLine) ImGui::SameLine();
+    if (ImGui::Button("Recargar")) enqueue("reloadChat");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Actualizar la biblioteca y las portadas");
+}
+
+std::array<std::vector<const Item*>, 4> draftItems() {
+    std::array<std::vector<const Item*>, 4> groups;
+    if (!packForm.nick.empty()) {
+        const auto owner = packOwner(packForm.nick);
+        for (const auto& item : state.items) {
+            if (!packAsset(item) || packOwner(item.nick) != owner) continue;
+            for (size_t group = 0; group < groups.size(); ++group)
+                if (item.category == categories[group + 1]) groups[group].push_back(&item);
+        }
+    }
+    return groups;
+}
+
+void draftAssets(const std::array<std::vector<const Item*>, 4>& groups) {
+    strongText("Recursos incluidos");
+    ImGui::PushTextWrapPos(0);
+    smallText("Marcá los modelos que querés compartir.");
+    ImGui::PopTextWrapPos();
+    if (packForm.nick.empty()) {
+        noItems("Elegí un personaje para ver sus skins, autos, armas y accesorios.");
+        return;
+    }
+    const bool empty = std::all_of(groups.begin(), groups.end(), [](const auto& group) { return group.empty(); });
+    const float buttons = ImGui::CalcTextSize("Marcar todos").x + ImGui::CalcTextSize("Limpiar").x +
+        4 * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x;
+    const bool sameLine = ImGui::GetContentRegionAvail().x >= buttons;
+    ImGui::BeginDisabled(empty);
+    if (ImGui::Button("Marcar todos"))
+        for (const auto& group : groups) for (const auto* item : group) packForm.keys.insert(item->key);
+    ImGui::EndDisabled();
+    if (sameLine) ImGui::SameLine();
+    ImGui::BeginDisabled(packForm.keys.empty());
+    if (ImGui::Button("Limpiar")) packForm.keys.clear();
+    ImGui::EndDisabled();
+
+    for (size_t group = 0; group < groups.size(); ++group) {
+        ImGui::PushID(static_cast<int>(group));
+        const auto& items = groups[group];
+        const auto marked = std::count_if(items.begin(), items.end(), [](const Item* item) { return packForm.keys.contains(item->key); });
+        const auto heading = std::string(packGroups[group]) + "  ·  " + std::to_string(marked) + "/" + std::to_string(items.size()) + "###group";
+        if (ImGui::CollapsingHeader(heading.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+            if (items.empty()) smallText("Sin recursos disponibles.");
+            for (const Item* item : items) {
+                ImGui::PushID(item->key.c_str());
+                const auto name = item->name == "default" ? "Principal (default)" : caption(*item);
+                const auto size = sizeLabel(item->bytes);
+                const float width = ImGui::GetContentRegionAvail().x;
+                const float sizeWidth = ImGui::CalcTextSize(size.c_str()).x;
+                const bool showSize = width >= s(150);
+                const float labelWidth = width - ImGui::GetFrameHeight() - ImGui::GetStyle().ItemInnerSpacing.x -
+                    (showSize ? sizeWidth + s(12) : 0.f);
+                const auto label = fitLabel(regular, regular->FontSize, name, labelWidth) + "##include";
+                bool selected = packForm.keys.contains(item->key);
+                if (ImGui::Checkbox(label.c_str(), &selected)) {
+                    if (selected) packForm.keys.insert(item->key);
+                    else packForm.keys.erase(item->key);
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s  ·  %s", name.c_str(), size.c_str());
+                if (showSize) {
+                    ImGui::SameLine();
+                    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - sizeWidth);
+                    ImGui::AlignTextToFramePadding();
+                    smallText(size.c_str());
+                }
+                ImGui::PopID();
+            }
+        }
+        ImGui::PopID();
+    }
+}
+
+void createPack() {
+    std::vector<std::string> nicks;
+    std::set<std::string> owners;
+    for (const auto& item : state.items)
+        if (packAsset(item) && owners.insert(packOwner(item.nick)).second) nicks.push_back(item.nick);
+    std::sort(nicks.begin(), nicks.end(), [](const auto& a, const auto& b) { return fold(a) < fold(b); });
+
+    // Keep the estimate fixed above the scrolling editor so it is always visible.
+    auto groups = draftItems();
+    uint64_t total = 0;
+    size_t count = 0;
+    for (const auto& group : groups) for (const auto* item : group) {
+        if (packForm.keys.contains(item->key)) {
+            total += item->bytes;
+            ++count;
+        }
+    }
+    const auto cover = std::find_if(state.covers.begin(), state.covers.end(), [](const auto& file) { return file.first == packForm.cover; });
+    if (!packForm.cover.empty() && cover != state.covers.end()) total += cover->second;
+
+    const char* issue = nullptr;
+    if (!state.exportPack) issue = "La exportación no está disponible.";
+    else if (packForm.nick.empty() || !owners.contains(packOwner(packForm.nick))) issue = "Elegí un personaje de la biblioteca.";
+    else if (count != packForm.keys.size()) issue = "Algunos recursos ya no están disponibles. Revisá la selección o usá Limpiar.";
+    else if (!count) issue = "Marcá al menos un recurso.";
+    else if (!metadataValid(packForm.name, 120)) issue = "Ingresá un nombre válido (máximo 120 caracteres).";
+    else if (!metadataValid(packForm.author, 120)) issue = "Ingresá un autor válido (máximo 120 caracteres).";
+    else if (!metadataValid(packForm.version, 64)) issue = "Ingresá una versión válida (máximo 64 caracteres).";
+    else if (!packForm.cover.empty() && cover == state.covers.end()) issue = "La portada ya no está disponible. Elegí otra o recargá.";
+    else if (cover != state.covers.end() && cover->second > coverLimit) issue = "La portada supera el límite de 2 MiB.";
+    else if (total > packLimit) issue = "El contenido supera el límite de 64 MiB.";
+
+    char estimate[100];
+    std::snprintf(estimate, sizeof(estimate), "%u %s  ·  %.2f / 64 MiB", static_cast<unsigned>(count),
+                  count == 1 ? "recurso" : "recursos", double(total) / MiB);
+    strongText(estimate);
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, rgba(total > packLimit ? amber : accent));
+    ImGui::ProgressBar(static_cast<float>(std::min(1.0, double(total) / packLimit)), {-1, s(7)}, "");
+    ImGui::PopStyleColor();
+    ImGui::PushTextWrapPos(0);
+    smallText("Estimado sin comprimir, incluida la portada. Hasta 32 MiB por archivo.");
+    ImGui::PopTextWrapPos();
+    const float exportW = ImGui::CalcTextSize("Exportar .syncpack").x + 2 * ImGui::GetStyle().FramePadding.x + s(12);
+    const float folderW = ImGui::CalcTextSize("Abrir Exports").x + 2 * ImGui::GetStyle().FramePadding.x + s(8);
+    const bool buttonsFit = ImGui::GetContentRegionAvail().x >= exportW + folderW + ImGui::GetStyle().ItemSpacing.x;
+    ImGui::BeginDisabled(state.exporting || issue);
+    if (primary(state.exporting ? "Exportando..." : "Exportar .syncpack", {exportW, s(35)})) {
+        PackDraft draft{packForm.nick, packForm.name, packForm.author, packForm.version, packForm.cover};
+        draft.keys.assign(packForm.keys.begin(), packForm.keys.end());
+        pendingExport = std::move(draft);
+    }
+    ImGui::EndDisabled();
+    if (buttonsFit) ImGui::SameLine();
+    if (ImGui::Button("Abrir Exports", {folderW, s(35)})) enqueue("exports");
+    ImGui::PushTextWrapPos(0);
+    if (state.exporting) smallText("Preparando el paquete...", accent);
+    else if (!state.exportStatus.empty()) smallText(state.exportStatus.c_str(), state.exportFailed ? amber : green);
+    if (issue && !state.exporting) smallText(issue, amber);
+    ImGui::PopTextWrapPos();
+
+    ImGui::BeginChild("pack-composer", {0, 0}, ImGuiChildFlags_Borders);
+    ImGui::BeginDisabled(state.exporting);
+    if (ImGui::GetContentRegionAvail().x >= s(630)) {
+        if (ImGui::BeginTable("pack-layout", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV)) {
+            ImGui::TableSetupColumn("Datos", ImGuiTableColumnFlags_WidthStretch, .45f);
+            ImGui::TableSetupColumn("Recursos", ImGuiTableColumnFlags_WidthStretch, .55f);
+            ImGui::TableNextColumn();
+            draftFields(nicks);
+            ImGui::TableNextColumn();
+            groups = draftItems();
+            draftAssets(groups);
+            ImGui::EndTable();
+        }
+    } else {
+        draftFields(nicks);
+        ImGui::Dummy(v(0, 4));
+        ImGui::Separator();
+        groups = draftItems();
+        draftAssets(groups);
+    }
+    ImGui::EndDisabled();
+    ImGui::EndChild();
+}
+
+void packBrowser() {
+    if (ImGui::BeginTabBar("pack-tabs")) {
+        if (ImGui::BeginTabItem("Instalar paquetes")) { installedPacks(); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem("Crear paquete")) { createPack(); ImGui::EndTabItem(); }
+        ImGui::EndTabBar();
     }
 }
 
@@ -1269,6 +1534,11 @@ void draw() {
     auto actions = std::move(pending);
     pending.clear();
     for (const Pending& action : actions) if (state.action) state.action(action.verb, action.item);
+    if (pendingExport) {
+        auto draft = std::move(*pendingExport);
+        pendingExport.reset();
+        if (state.exportPack) state.exportPack(draft);
+    }
 }
 
 void onLost() {

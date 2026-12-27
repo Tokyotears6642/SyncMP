@@ -153,7 +153,7 @@ def validate_manifest(manifest, files):
 
 def verify_archive(data, expected_digest=None):
     if len(data) > MAX_ARCHIVE:
-        raise SyncError("El syncpack supera el límite de 32 MiB.")
+        raise SyncError("El syncpack supera el límite de 80 MiB.")
     digest = sha256(data)
     if expected_digest is not None and digest != validate_digest(expected_digest):
         raise SyncError("El hash SHA-256 del syncpack no coincide.")

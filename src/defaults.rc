@@ -1,9 +1,10 @@
 #include <winresrc.h>
+#include "version.h"
 101 RCDATA "config\\SyncMP.ini"
 102 RCDATA "vendor\\NOTICES.txt"
 1 VERSIONINFO
- FILEVERSION 1,3,0,0
- PRODUCTVERSION 1,3,0,0
+ FILEVERSION SYNCMP_VERSION_RC
+ PRODUCTVERSION SYNCMP_VERSION_RC
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_DLL
 BEGIN
@@ -13,10 +14,10 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "tokyo tears"
    VALUE "FileDescription", "SyncMP By tokyo tears"
-   VALUE "FileVersion", "1.3.0"
+   VALUE "FileVersion", SYNCMP_VERSION
    VALUE "OriginalFilename", "SyncMP.asi"
    VALUE "ProductName", "SyncMP"
-   VALUE "ProductVersion", "1.3.0"
+   VALUE "ProductVersion", SYNCMP_VERSION
   END
  END
  BLOCK "VarFileInfo"

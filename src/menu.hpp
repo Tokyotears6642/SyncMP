@@ -2,7 +2,9 @@
 
 #include <functional>
 #include <filesystem>
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ui {
@@ -13,6 +15,13 @@ struct Item {
     int bone = 5;
     float pos[3]{}, rot[3]{}, scale[3]{1, 1, 1};
     bool disabled=false;
+    uint64_t bytes=0;
+    bool exportable=false;
+};
+
+struct PackDraft {
+    std::string nick, name, author, version, cover;
+    std::vector<std::string> keys;
 };
 
 struct State {
@@ -31,6 +40,11 @@ struct State {
     void* preview = nullptr; // IDirect3DTexture9*, borrowed for the current drawing event.
     int usedMB = 0, loaded = 0;
     std::function<void(const std::string&, const Item&)> action;
+    std::vector<std::pair<std::string, uint64_t>> covers;
+    std::function<void(const PackDraft&)> exportPack;
+    bool exporting=false;
+    std::string exportStatus;
+    bool exportFailed=false;
 };
 
 inline State state;

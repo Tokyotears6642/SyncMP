@@ -10,3 +10,4 @@ build\local-test\local_library.exe || exit /b 1
 set "SYNCMP_TEST_EXE="
 py -3.11 -m unittest discover -s service -p test_syncmp.py || exit /b 1
 call tests\test_packs.cmd || exit /b 1
+call tests\test_updates.cmd || exit /b 1

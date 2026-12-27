@@ -15,6 +15,8 @@
 #include "compat.hpp"
 #include "roleplay.hpp"
 #include "packs.hpp"
+#include "package_selection.hpp"
+#include "updates.hpp"
 #include "copyanim.hpp"
 namespace syncmp {
 using ui::state;
@@ -46,12 +48,16 @@ struct Runtime {
     bool compat=true,enabled=false,resetScan=false;
     bool reloadNotice=false;
     uint64_t welcomeCheck=0;
+    bool updateNotice=false;
+    std::optional<updates::Status> releaseStatus;
+    std::future<updates::Status> checking;
     int interval=4;
     Library library;
     Persistence parking;
     std::future<Library> scanning;
     std::string scope;
     std::future<std::string> packEdit;
+    std::future<fs::path> packExport;
     std::future<Data> incoming;
     std::string inProgress;
     std::set<std::string> bad;
@@ -96,12 +102,13 @@ struct Runtime {
         }
     }
     explicit Runtime(fs::path path):game(path),root(path/"SyncMP"),ini(path/"SyncMP.ini"){
-        for(auto dir:{"Characters","Global","Servers","Plates","Packs","Inbox","Settings/Accessories",".syncmp"})fs::create_directories(root/dir);
+        for(auto dir:{"Characters","Global","Servers","Plates","Packs","Inbox","Exports","Covers","Settings/Accessories",".syncmp"})fs::create_directories(root/dir);
         settings.ini=ini;config(false);
         std::ifstream block(root/"Settings/Disabled.txt");
         for(std::string s;getline(block,s)&&muted.size()<10000;)if(!s.empty()&&s.size()<512)muted.insert(s);
-        std::ofstream(root/"SyncMP.log")<<"SyncMP By tokyo tears | 1.3.0 | x86\n";
+        std::ofstream(root/"SyncMP.log")<<"SyncMP By tokyo tears | " SYNCMP_VERSION " | x86\n";
         state.action=[this](const auto& verb,const auto& item){actions.emplace_back(verb,item);};
+        state.exportPack=[this](const ui::PackDraft& draft){beginExport(draft);};
         state.snapshot=[this]{return enabled&&capture::request();};
         state.endDraw=[](void* device){capture::draw(static_cast<IDirect3DDevice9*>(device));};
         log(std::string("SA-MP ")+client::version()+" | SyncMP independiente");
@@ -119,7 +126,7 @@ struct Runtime {
         plateCache.clear();preloadQueue.clear();seen.clear();preloadTime=0;
         screen.clear();actors::shutdown();loaded.clear();parking.byCar.clear();live.clear();ownedObjects.clear();
         bad.clear();needs.clear();used=0;library={};scan=poll=uiTime=0;
-        reloadNotice=resetScan=false;welcomeCheck=0;
+        reloadNotice=resetScan=updateNotice=false;welcomeCheck=0;state.covers.clear();
     }
     void disconnect(){
         copyanim::reset();
@@ -131,13 +138,14 @@ struct Runtime {
         }
     }
     ~Runtime(){
-        state.action={};state.snapshot={};state.endDraw={};disconnect();screen.clear();actors::shutdown();
+        state.action={};state.exportPack={};state.snapshot={};state.endDraw={};disconnect();screen.clear();actors::shutdown();
         syncmp::compat::shutdown();gameplay::shutdown();capture::shutdown();
     }
     void refresh(){
         state.items.clear();
         for(auto& [k,a]:library.all){
             ui::Item i{k,a.cat,a.nick,a.name,loaded.contains(k)};
+            i.bytes=a.bytes;i.exportable=canExport(a);
             i.disabled=muted.contains(k);
             i.bone=a.mount.bone;
             for(int j=0;j<3;j++){i.pos[j]=a.mount.pos[j];i.rot[j]=a.mount.rot[j];i.scale[j]=a.mount.scale[j];}
@@ -158,6 +166,8 @@ struct Runtime {
                 }
             }
             library=std::move(next);
+            state.covers.clear();
+            for(const auto& [name,cover]:library.covers)state.covers.emplace_back(name,cover.second);
             for(auto& w:library.warnings)if(warnings.insert(w).second)log(w);
             if(diff || resetScan)log("Biblioteca actualizada · "+std::to_string(library.all.size())+" entradas");
             resetScan=false;refresh();
@@ -367,7 +377,7 @@ struct Runtime {
             out<<c<<'='<<i.pos[j]<<"\nR"<<c<<'='<<i.rot[j]<<"\nS"<<c<<'='<<i.scale[j]<<'\n';
         }
         auto p=root/"Settings"/"Accessories"/(slug(a.nick)+"--"+slug(a.name)+".ini");
-        writeAtomic(p,out.str());transform(p,m);refresh();log("Anclaje guardado · "+a.name);
+        writeAtomic(p,out.str());transform(p,m);scan=0;refresh();log("Anclaje guardado · "+a.name);
     }
     void execute(std::string op,const ui::Item& item){
         if(op=="save"){config(true);log("Preferencias guardadas");}
@@ -379,7 +389,11 @@ struct Runtime {
             if(!options.preload)preloadQueue.clear();
         }
         if(op=="reset"){chosen.clear();poll=0;log("Outfit automático");}
-        if(op=="folder")ShellExecuteW(nullptr,L"open",root.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+        if(op=="folder"||op=="exports"||op=="covers"){
+            auto dir=op=="folder"?root:root/(op=="exports"?"Exports":"Covers");
+            if(fs::is_directory(dir))ShellExecuteW(nullptr,L"open",dir.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+            return;
+        }
         auto it=library.all.find(item.key);if(it==library.all.end())return;
         auto& a=it->second;
         if(op=="toggle"){
@@ -401,7 +415,7 @@ struct Runtime {
     }
     bool editPack(const std::filesystem::path& root,const std::filesystem::path& path,
               const std::string& nick,bool install){
-        if(packEdit.valid())return false;
+        if(packEdit.valid()||packExport.valid())return false;
         packEdit=std::async(std::launch::async,[=]()->std::string{
             try {
                 if(install){
@@ -414,8 +428,46 @@ struct Runtime {
         });
         return true;
     }
+    void beginExport(const ui::PackDraft& draft){
+        if(packExport.valid())return;
+        state.exportStatus.clear();state.exportFailed=false;
+        try{
+            if(packEdit.valid())throw std::runtime_error("Esperá a que termine la operación de paquetes.");
+            auto request=selectedFiles(library,draft);
+            packExport=std::async(std::launch::async,[r=root,request=std::move(request)]{
+                return packs::exportPack(r,request);
+            });
+            state.exporting=true;
+        }catch(const std::exception& e){
+            state.exportFailed=true;state.exportStatus=e.what();
+        }
+    }
+    void finishExport(){
+        if(!packExport.valid()||packExport.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+        state.exporting=false;
+        try{
+            state.exportStatus="Guardado en Exports · "+packExport.get().filename().string();
+        }catch(const std::exception& e){
+            state.exportFailed=true;state.exportStatus=e.what();
+        }
+        log(state.exportStatus);
+    }
+    void welcome(){
+        if(checking.valid() && checking.wait_for(std::chrono::seconds(0))==std::future_status::ready)
+            releaseStatus=checking.get();
+        if((!welcomeCheck&&!updateNotice) || now<welcomeCheck || state.hidden || !client::playing())return;
+        if(welcomeCheck){
+            client::chat(updates::welcome,true);
+            welcomeCheck=0;
+        }
+        if(updateNotice && releaseStatus){
+            client::chat(updates::message(*releaseStatus));
+            updateNotice=false;
+        }
+    }
     void tick(){
         now=GetTickCount64();
+        finishExport();
         gameplay::tick();
         if(!client::connected()){disconnect();return;}
         auto addr=fold(client::server());if(addr.empty()){disconnect();return;}
@@ -423,6 +475,11 @@ struct Runtime {
             disconnect();server=state.server=addr;enabled=true;commands=0;
             state.welcomeUntil=options.splash?now+3500:0;preloadTime=now;
             welcomeCheck=now+4500;
+            updateNotice=settings.flag("SyncMP","CheckUpdates",true);
+            if(updateNotice && !releaseStatus && !checking.valid()){
+                try{checking=std::async(std::launch::async,updates::check);}
+                catch(const std::exception&){releaseStatus=updates::Status::unavailable;}
+            }
             if(options.preload)for(auto& row:client::models())if(row.id>0&&row.base>=0&&row.base<312)preloadQueue.push_back(row.id);
             log("Conectado · "+addr);
         }
@@ -449,12 +506,7 @@ struct Runtime {
         }
         if(now>=poll)syncPlayers();
         updateIndex();
-        if(welcomeCheck&&now>=welcomeCheck){
-            if(!state.hidden&&client::playing()){
-                client::chat("No olvides visitar el discord de tokyotears para ver actualizaciones.");
-                welcomeCheck=0;
-            }else welcomeCheck=now+500;
-        }
+        welcome();
         if(!state.safe&&*reinterpret_cast<RwTexDictionary**>(0xB4E688))streaming();
         if(now>=uiTime)refresh();
     }

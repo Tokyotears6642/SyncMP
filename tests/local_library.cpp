@@ -1,4 +1,5 @@
 #include "library.hpp"
+#include "package_selection.hpp"
 #include "settings.hpp"
 #include <cassert>
 #include <iostream>
@@ -19,6 +20,14 @@ int main(){
     asset("Characters/Ana/Skins/default");
     asset("Characters/Ana/Skins/formal");
     asset("Characters/Ana/Vehicles/sultan");
+    asset("Characters/Ana/Accessories/watch");
+    fs::create_directories(root/"Settings/Accessories");
+    std::ofstream(root/"Settings/Accessories/ana--watch.ini")<<"[Attachment]\nBone=3\n";
+    fs::create_directory(root/"Covers");
+    std::ofstream(root/"Covers/book.JPG")<<"cover";
+    std::ofstream(root/"Covers/note.txt")<<"private";
+    fs::create_directory(game/"custom_models");
+    for(auto ext:{".dff",".txd"})std::ofstream(game/"custom_models"/(std::string("Ana_Test_sultan")+ext))<<"test";
     asset("Servers/localhost_7777/Characters/Ana/Skins/46");
     for(auto nick:{"Ines","Manuel","Luis","Rosa","Pablo","Juan"})
         asset(std::string("Packs/")+nick+"/Skins/20");
@@ -30,8 +39,23 @@ int main(){
     fs::create_directory(root/"Inbox");
     std::ofstream(root/"Inbox/Ana.syncpack")<<"test";
     Library lib,other;
-    lib.scan(game,root,"localhost:7777",false);
+    lib.scan(game,root,"localhost:7777",true);
     other.scan(game,root,"other:7777",false);
+    assert(lib.covers.size()==1&&lib.covers.at("book.JPG").second==5);
+    ui::PackDraft draft{"Ana","Outfit","Test","1.0","book.JPG",{"vehicles/ana/560","accessories/ana/watch"}};
+    auto selected=selectedFiles(lib,draft);
+    assert(selected.files.size()==5&&selected.preview==root/"Covers/book.JPG");
+    assert(selected.files[0].path=="Vehicles/sultan.dff");
+    assert(selected.files[4].path=="Accessories/watch.ini");
+    assert(selected.files[4].source==root/"Settings/Accessories/ana--watch.ini");
+    auto invalid=[&]{
+        try{selectedFiles(lib,draft);return false;}catch(const std::runtime_error&){return true;}
+    };
+    draft.nick="Other";assert(invalid());
+    draft.nick="Ana";draft.cover="../note.txt";assert(invalid());
+    draft.cover.clear();draft.keys={"inbox/ana.syncpack"};assert(invalid());
+    draft.nick="Ana Test";draft.keys={"vehicles/ana_test/560"};
+    assert(selectedFiles(lib,draft).files.front().path=="Vehicles/560.dff");
     assert(lib.skin("Ana",46)=="skins/ana/46");
     assert(other.skin("Ana",46)=="skins/ana/default");
     assert(lib.skin("Ana",46,"formal")=="skins/ana/formal");
@@ -49,6 +73,7 @@ int main(){
     std::string ini((std::istreambuf_iterator<char>(defaults)),{});
     assert(ini.find("AutoSync=")==ini.npos&&ini.find("AutoUpdatePacks=")==ini.npos);
     auto old=ini;
+    old.erase(old.find("CheckUpdates=1\n"),std::string("CheckUpdates=1\n").size());
     const std::string current="PersistentVehicles=1\nVehicleDefaultsVersion=1\n",theme="CustomUIColors=false\n";
     old.replace(old.find(current),current.size(),"PersistentVehicles=0\nAutoSync=0\n");
     old.erase(old.find(theme),theme.size());

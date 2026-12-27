@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstring>
 #include "client.hpp"
+#include "chatline.hpp"
 #include "startup.hpp"
 #include "sampapi/0.3.DL-1/CObject.h"
 #include "sampapi/0.3.7-R1/CObject.h"
@@ -245,7 +246,7 @@ bool playing(){auto x=api();return x&&x->playing();}
 bool inputOpen(){auto x=api();return !x||x->busy();}
 void cursor(bool b){if(auto x=api())x->cursor(b);}
 void hideChat(bool b){if(auto x=api())x->hideChat(b);}
-void chat(const std::string& msg){if(auto x=api())x->chat(("[SyncMP] "+msg.substr(0,126)).c_str());}
+void chat(const std::string& msg,bool welcome){if(auto x=api())x->chat(syncmp::chatLine(msg,welcome).c_str());}
 bool command(const char* name,Cmd cb){auto x=api();return x&&x->bind(name,cb);}
 std::string server(){char s[257]{};int port=0;auto x=api();return x&&x->address(s,&port)?std::string(s)+":"+std::to_string(port):"";}
 Person person(void* ped){Raw r{};auto x=api();return x&&x->person(ped,&r)?convert(r):Person{};}
