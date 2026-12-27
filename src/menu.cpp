@@ -250,6 +250,7 @@ void loadIni() {
     }
     for (const wchar_t* section = sections.data(); *section; section += std::wcslen(section) + 1) {
         if (!_wcsicmp(section,L"SyncMP")) continue; // edited on the first tab
+        if (!_wcsicmp(section,L"BetterScreenshots")) continue; // Obsolete settings from 1.4.0 and earlier.
         if (!readMulti([&](wchar_t* data, DWORD cap) { return GetPrivateProfileSectionW(section, data, cap, iniPath.c_str()); }, values)) {
             iniEntries.clear();
             iniStatus = "Una sección supera el límite del editor.";
@@ -1400,14 +1401,10 @@ LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp, UINT_PTR, D
         return DefSubclassProc(hwnd, message, wp, lp);
     }
     if (!ready) return DefSubclassProc(hwnd, message, wp, lp);
-    if ((message == WM_KEYDOWN || message == WM_KEYUP || message == WM_SYSKEYDOWN || message == WM_SYSKEYUP) && wp == VK_F7)
+    // SA-MP owns chat visibility and screenshots, even while ImGui has keyboard focus.
+    if ((wp == VK_F7 || wp == VK_F8) &&
+        (message == WM_KEYDOWN || message == WM_KEYUP || message == WM_SYSKEYDOWN || message == WM_SYSKEYUP))
         return DefSubclassProc(hwnd, message, wp, lp);
-    static bool tookSnapshot=false;
-    if (wp==VK_F8 && message==WM_KEYDOWN && state.snapshot) {
-        if (!(lp & (1L<<30))) tookSnapshot=state.snapshot();
-        if (tookSnapshot) return 0;
-    }
-    if (wp==VK_F8 && message==WM_KEYUP && tookSnapshot) { tookSnapshot=false; return 0; }
     ImGuiContext* previous = ImGui::GetCurrentContext();
     ImGui::SetCurrentContext(context);
 
@@ -1495,7 +1492,6 @@ void onReset();
 void draw() {
     if (lost && ready && device && device->TestCooperativeLevel()==D3D_OK) onReset();
     if (lost || !setup()) return;
-    struct FinalDraw { ~FinalDraw() { if (state.endDraw) state.endDraw(device); } } finalDraw;
     if (state.hidden) return;
     const bool focused=GetForegroundWindow()==window;
     // El modo ventana puede consumir el mensaje del atajo antes del menu.

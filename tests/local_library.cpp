@@ -72,7 +72,10 @@ int main(){
     std::ifstream defaults("config/SyncMP.ini");
     std::string ini((std::istreambuf_iterator<char>(defaults)),{});
     assert(ini.find("AutoSync=")==ini.npos&&ini.find("AutoUpdatePacks=")==ini.npos);
+    assert(ini.find("Screenshot")==ini.npos);
+    assert(menuKey(VK_F8)==VK_F9 && menuKey(VK_F7)==VK_F9 && menuKey(VK_F11)==VK_F11);
     auto old=ini;
+    old.insert(old.find("[Fixes]"),"[BetterScreenshots]\nEnabled=true\nDualScreenshots=false\n\n");
     old.erase(old.find("CheckUpdates=1\n"),std::string("CheckUpdates=1\n").size());
     const std::string current="PersistentVehicles=1\nVehicleDefaultsVersion=1\n",theme="CustomUIColors=false\n";
     old.replace(old.find(current),current.size(),"PersistentVehicles=0\nAutoSync=0\n");

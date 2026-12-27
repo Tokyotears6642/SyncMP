@@ -36,6 +36,7 @@ inline bool stockVehicleDefaults(const std::filesystem::path& path,const void* d
             if(line.empty())continue;
             if(line.front()=='['&&line.back()==']')group=line;
             // Obsolete defaults must not prevent migration of a stock INI.
+            else if(group=="[BetterScreenshots]")continue;
             else if(group=="[SyncMP]"&&(line=="AutoSync=0"||line=="CheckUpdates=1"))continue;
             else if(group=="[Internal]"&&line=="AutoUpdatePacks=true")continue;
             else rows.emplace(group,line);

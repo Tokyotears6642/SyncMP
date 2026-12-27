@@ -31,8 +31,6 @@ struct State {
     bool enabled = true, skins = true, cars = true, weapons = true, accessories = true;
     bool autoreload = true, persist = true, plates = true, safe = false;
     int maxMB = 256, unload = 45, hotkey = 120;
-    std::function<bool()> snapshot;
-    std::function<void(void*)> endDraw;
     bool hidden=false;
     unsigned long long welcomeUntil=0;
     float yaw = 0, zoom = 1;

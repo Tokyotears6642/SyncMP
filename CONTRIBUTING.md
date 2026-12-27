@@ -1,4 +1,4 @@
-# Contribuir y compilar SyncMP 1.4.0
+# Contribuir y compilar SyncMP 1.4.1
 
 [English](CONTRIBUTING.en.md) · [Volver al README](README.md)
 
@@ -42,8 +42,11 @@ El script comprueba selección de la biblioteca por personaje y servidor, persis
 ```powershell
 .\tests\test_packs.cmd
 .\tests\test_updates.cmd
+.\tests\test_input.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+La prueba de entrada usa una ventana oculta. Comprueba que SA-MP recibe F7 y F8 una sola vez, incluso con el menú abierto, y que F9 y el registro de chat siguen funcionando.
 
 Para cambios del exportador, comprobá la selección individual de recursos de un personaje, los metadatos, la portada opcional JPG/PNG de hasta 2 MiB y la exportación ZIP Store. Verificá los límites de 80 MiB de archivo, 64 MiB de contenido total y 32 MiB por recurso, y la instalación local mediante Inbox. Los paquetes grandes requieren receptores con SyncMP 1.4.0 o posterior. La [guía de uso](README.md#paquetes-locales) describe el intercambio manual.
 

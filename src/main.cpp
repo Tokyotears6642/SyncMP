@@ -79,13 +79,6 @@ void flip(const char* section,const char* key,bool defaultState=true){
     app->actions.emplace_back("reload",ui::Item{});
     client::chat(std::string(key)+(next?" activado":" desactivado"));
 }
-void screenshots(const char* value){
-    auto key=fold(trimText(value));
-    if(key=="hq")flip("BetterScreenshots","HighQualityScreenshots",false);
-    else if(key=="dual")flip("BetterScreenshots","DualScreenshots",false);
-    else if(key.empty())flip("BetterScreenshots","Enabled");
-    else client::chat("/screens [hq o dual]");
-}
 void optimization(const char* value){
     unsigned level;
     if(!app||!parseNumber(trimText(value),level)||level>3){
@@ -127,7 +120,7 @@ void commands(){
     client::command("cmodels",[](const char*){ui::focusLibrary();});
     const bool modelsReady=client::command("reloadmodels",reload);
     client::command("model",outfit);client::command("fmodel",other);
-    client::command("skinid",skinId);client::command("modelinfo",modelInfo);client::command("screens",screenshots);
+    client::command("skinid",skinId);client::command("modelinfo",modelInfo);
     client::command("phoneanim",roleplay::phone);client::command("tackletime",roleplay::timer);
     client::command("optim",optimization);client::command("fontface",face);
     client::command("debuglog",[](const char*){flip("Internal","DebugLog",false);});
@@ -138,7 +131,6 @@ void commands(){
     client::command("fastquit",[](const char*){flip("Enhancements","FastQuitting");});
     client::command("synchudscale",[](const char*){if(gameplay::hudScaleAvailable())flip("Fixes","HudscaleFix");else client::chat("Escala HUD no disponible en esta version de SA-MP");});
     client::command("hudscalefix",[](const char*){if(gameplay::hudScaleAvailable())flip("Fixes","HudscaleFix");else client::chat("Escala HUD no disponible en esta version de SA-MP");});
-    client::command("syncshot",[](const char*){if(!capture::request())client::chat("Captura no disponible");});
     const bool reloadReady=client::command(app->options.reload.c_str(),reload);
     static int last=-1;
     const int ready=(menuReady?1:0)|(modelsReady?2:0)|(reloadReady?4:0);

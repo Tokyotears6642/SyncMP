@@ -1,4 +1,4 @@
-# Contributing to and building SyncMP 1.4.0
+# Contributing to and building SyncMP 1.4.1
 
 [Español](CONTRIBUTING.md) · [Back to README](README.en.md)
 
@@ -42,8 +42,11 @@ This script checks character- and server-specific library selection, vehicle per
 ```powershell
 .\tests\test_packs.cmd
 .\tests\test_updates.cmd
+.\tests\test_input.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+The input test uses a hidden window to check that SA-MP receives F7 and F8 events exactly once, even with the menu open. It also verifies F9 and chat logging.
 
 For exporter changes, check individual asset selection from one character, metadata, the optional JPG/PNG cover of up to 2 MiB and ZIP Store export. Verify the limits of 80 MiB per archive, 64 MiB of total content and 32 MiB per resource, and local installation through Inbox. Large packages require recipients running SyncMP 1.4.0 or later. The [usage guide](README.en.md#local-packs) covers manual sharing.
 

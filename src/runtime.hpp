@@ -8,7 +8,7 @@
 #include "client.hpp"
 #include "library.hpp"
 #include "showroom.hpp"
-#include "capture.hpp"
+#include "chatlog.hpp"
 #include "chatui.hpp"
 #include "settings.hpp"
 #include "gameplay.hpp"
@@ -38,7 +38,7 @@ struct Runtime {
     std::map<int,client::Person> seen;
     std::deque<int> preloadQueue;
     uint64_t chatPoll=0,preloadTime=0;
-    std::string photoNote;
+    std::string chatNote;
     std::map<int,RwTexture*> plateCache;
     std::vector<std::pair<RpMaterial*,RwTexture*>> plateRestore;
     std::string server,local,chosen;
@@ -94,7 +94,7 @@ struct Runtime {
             state.hotkey=menuKey(state.hotkey);
             options.apply(settings);
             actors::useGameFlash(settings.flag("Enhancements","UseEffectTxdForGunflash"));
-            capture::configure(game,ini);
+            chatlog::configure(game,ini);
             chatui::configure(ini);
             gameplay::configure(ini);syncmp::compat::configure(ini);roleplay::configure(ini);
             copyanim::configure(ini.c_str());
@@ -109,8 +109,6 @@ struct Runtime {
         std::ofstream(root/"SyncMP.log")<<"SyncMP By tokyo tears | " SYNCMP_VERSION " | x86\n";
         state.action=[this](const auto& verb,const auto& item){actions.emplace_back(verb,item);};
         state.exportPack=[this](const ui::PackDraft& draft){beginExport(draft);};
-        state.snapshot=[this]{return enabled&&capture::request();};
-        state.endDraw=[](void* device){capture::draw(static_cast<IDirect3DDevice9*>(device));};
         log(std::string("SA-MP ")+client::version()+" | SyncMP independiente");
     }
     void drop(const std::string& k){
@@ -138,8 +136,8 @@ struct Runtime {
         }
     }
     ~Runtime(){
-        state.action={};state.exportPack={};state.snapshot={};state.endDraw={};disconnect();screen.clear();actors::shutdown();
-        syncmp::compat::shutdown();gameplay::shutdown();capture::shutdown();
+        state.action={};state.exportPack={};disconnect();screen.clear();actors::shutdown();
+        syncmp::compat::shutdown();gameplay::shutdown();chatlog::shutdown();
     }
     void refresh(){
         state.items.clear();
@@ -488,12 +486,12 @@ struct Runtime {
         if(state.hidden&&ui::open())ui::close();
         roleplay::tick(client::version());
         copyanim::tick(ui::open());
-        chatui::tick(client::version(),capture::line);
+        chatui::tick(client::version(),chatlog::line);
         if(now>=chatPoll){
             chatPoll=now+(options.chatOpt?80:0);
 
-            auto msg=capture::status();
-            if(photoNote!=msg){photoNote=msg;if(!msg.empty())log(msg);}
+            auto msg=chatlog::status();
+            if(chatNote!=msg){chatNote=msg;if(!msg.empty())log(msg);}
         }
         if(!preloadQueue.empty()&&now>preloadTime+250&&canDraw()){
             client::preload(preloadQueue.front());preloadQueue.pop_front();preloadTime=now;

@@ -1,10 +1,10 @@
-# SyncMP 1.4.0
+# SyncMP 1.4.1
 
 **Por [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
 [English](README.en.md) · [Contribuir y compilar](CONTRIBUTING.md) · [Descargas](https://github.com/Tokyotears6642/SyncMP/releases) · [Discord: novedades](https://discord.gg/UA5NXUMsGR)
 
-SyncMP es un complemento ASI para gestionar modelos personalizados por personaje en SA-MP, organizar paquetes locales y disponer de herramientas de animación, capturas y ajustes de interfaz. Permite ver skins, vehículos, armas y accesorios personalizados sin sustituir los archivos originales del juego.
+SyncMP es un complemento ASI para gestionar modelos personalizados por personaje en SA-MP, organizar paquetes locales y disponer de herramientas de animación y ajustes de interfaz. Permite ver skins, vehículos, armas y accesorios personalizados sin sustituir los archivos originales del juego.
 
 ## Instalación
 
@@ -107,7 +107,7 @@ Ajustá las rutas y los nombres a tus archivos. Para actualizar un paquete, usá
 
 ## Datos locales
 
-El registro del chat en `logs` está activo por defecto. Para desactivarlo, en la sección `[ChatLogging]` de `SyncMP.ini` poné `Enabled=false`. Las capturas se guardan al usar F8. Evitá subir registros sin revisar a un informe de errores. El complemento no incluye un servicio externo de intercambio de modelos.
+El registro del chat en `logs` está activo por defecto. Para desactivarlo, en la sección `[ChatLogging]` de `SyncMP.ini` poné `Enabled=false`. Evitá subir registros sin revisar a un informe de errores. El complemento no incluye un servicio externo de intercambio de modelos.
 
 Una vez por sesión de juego, después de conectar a un servidor, SyncMP consulta anónimamente la última versión pública mediante GitHub REST: `GET /repos/Tokyotears6642/SyncMP/releases/latest`. Solo consulta metadatos de la publicación; no sube archivos ni instala actualizaciones automáticamente. Sin conexión muestra un mensaje neutral. Para desactivar la consulta, poné `CheckUpdates=0` en la sección `[SyncMP]` de `SyncMP.ini`. Las novedades también se publican en [Discord](https://discord.gg/UA5NXUMsGR).
 
@@ -126,8 +126,6 @@ La distribución omite imágenes y recursos del juego. Para usar un fondo propio
 | `/pedmodels`, `/cmodels`, `/carpreview sultan` | Abrir el visor de personajes, biblioteca o vehículos. |
 | `/rld`, `/reloadmodels`, `/syncreload` | Recargar configuración y catálogo. |
 | `/syncoff`, `/syncdebug` | Alternar sustituciones y mostrar diagnóstico. |
-| F8 / `/syncshot` | Guardar captura. |
-| `/screens`, `/screens hq`, `/screens dual` | Ajustar capturas y formatos. |
 | `/skinid jugador`, `/modelinfo ID` | Consultar datos de skins y modelos. |
 | `/optim 0-3`, `/cachereloading` | Ajustar descarga de modelos o vigilancia de cambios. |
 | `/phoneanim on`, `/phoneanim off` | Activar o quitar la animación visual de teléfono en vehículos. |
@@ -137,7 +135,7 @@ Si el chat o un diálogo están abiertos, cerralos antes de usar F9. El menú pe
 
 ## Ajustes, privacidad y diagnóstico
 
-- F7 queda libre para el chat, F8 guarda capturas y F10 oculta temporalmente elementos de interfaz. El límite inicial es 60 FPS.
+- F7 y F8 quedan a cargo de SA-MP incluso con el menú abierto. Usá F8 para las capturas nativas. SyncMP ignora la sección antigua [BetterScreenshots]. F10 oculta temporalmente elementos de interfaz. El límite inicial es 60 FPS.
 - Editá `SyncMP.ini` con el juego cerrado o usá **Configuración → Guardar configuración**. `SafeMode=1` suspende reemplazos y vista previa. `LegacyFolder=0` evita que SyncMP lea la carpeta custom_models.
 - Si el menú no funciona, revisá `SyncMP-inicio.log` junto a gta_sa.exe y `SyncMP/SyncMP.log`. Buscá Runtime activo, Interfaz lista y OK /syncmp.
 - Usá recursos de confianza y respetá las reglas del servidor.
