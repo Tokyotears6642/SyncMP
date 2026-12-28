@@ -35,6 +35,16 @@ inline RwV3d mul(RwV3d v,const RwMatrix& m,bool pos){
             m.right.y*v.x+m.up.y*v.y+m.at.y*v.z+(pos?m.pos.y:0),
             m.right.z*v.x+m.up.z*v.y+m.at.z*v.z+(pos?m.pos.z:0)};
 }
+// Only GTA's four paint markers represent variable bodywork. White,
+// bright decals and glass are literal colors, including their opacity.
+inline RwRGBA vehicleTint(RwRGBA c){
+    const auto rgb=(unsigned(c.red)<<16)|(unsigned(c.green)<<8)|c.blue;
+    switch(rgb){
+        case 0x3cff00: case 0xff00af: case 0x00ffff: case 0xff00ff:
+            return {210,211,215,c.alpha};
+        default: return c;
+    }
+}
 struct Screen {
     static constexpr int N=512;
     using Source=txd::Source<Tex>;
@@ -56,7 +66,7 @@ struct Screen {
     void build(RpClump* c,bool skinned,const fs::path& dff,const fs::path& txd){
         build(c,skinned,Source::load(dff,txd));
     }
-    void build(RpClump* c,bool skinned,Source decoded){
+    void build(RpClump* c,bool skinned,Source decoded,bool vehicle=false){
         source=std::move(decoded);
         front=skinned?180.f:0.f;
         // Some SA pedestrians are authored head towards +X in bind space.
@@ -119,7 +129,8 @@ struct Screen {
                 auto* m=g->matList.materials[tri.matIndex];if(!m)continue;
                 Face face{};face.tint=m->color;
                 face.tx=textures[tri.matIndex];
-                if(!skinned&&(face.tint.green==255||face.tint.red==255&&face.tint.blue>=175))
+                if(vehicle)face.tint=vehicleTint(face.tint);
+                else if(!skinned&&(face.tint.green==255||face.tint.red==255&&face.tint.blue>=175))
                     face.tint={210,211,215,face.tint.alpha};
                 bool ok=true;
                 for(int j=0;j<3;j++){
@@ -224,7 +235,7 @@ struct Screen {
                 if(pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
                 auto result=pending.get();
                 if(loading==name){
-                    clear();build(clump,skin,std::move(result));key=name;
+                    clear();build(clump,skin,std::move(result),vehicle);key=name;
                 }
             }
             if(key!=name){

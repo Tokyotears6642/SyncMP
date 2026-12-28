@@ -31,6 +31,10 @@ int main(){
     fs::create_directory(game/"custom_models");
     for(auto ext:{".dff",".txd"})std::ofstream(game/"custom_models"/(std::string("Ana_Test_sultan")+ext))<<"test";
     asset("Servers/localhost_7777/Characters/Ana/Skins/46");
+    asset("Plates/DEMO-123_sultan");
+    auto serverTxd=root/"Servers/localhost_7777/Plates/DEMO123_sultan.txd";
+    fs::create_directories(serverTxd.parent_path());
+    std::ofstream(serverTxd)<<"test";
     for(auto nick:{"Ines","Manuel","Luis","Rosa","Pablo","Juan"})
         asset(std::string("Packs/")+nick+"/Skins/20");
     std::ofstream(root/"Packs/Manuel/.syncmp.json")<<R"({"origin":null})";
@@ -67,11 +71,26 @@ int main(){
     for(auto nick:{"Ines","Manuel","Pablo","Juan"})assert(!lib.skin(nick,20).empty());
     assert(lib.skin("Luis",20).empty()&&lib.all.contains("packs/luis"));
     assert(lib.skin("Rosa",20).empty());
+    auto plateKey=lib.find("vehicles","@demo123","560");
+    assert(plateKey=="vehicles/@demo123/560");
+    const auto& texture=lib.all.at(plateKey);
+    assert(texture.plate&&texture.dff.empty()&&texture.txd==serverTxd);
+    assert(other.all.at(plateKey).dff==root/"Plates/DEMO-123_sultan.dff");
     Persistence parking;
-    int car;
-    auto drive=[&](std::string nick){return parking.select(lib,&car,560,15,77,nick,"",true,true);};
+    int car,second;
+    auto drive=[&](std::string nick,std::string plate="",bool usePlate=true){
+        return parking.select(lib,&car,560,15,77,nick,plate,true,usePlate);
+    };
     assert(drive("Ana")=="vehicles/ana/560");
+    assert(drive("Ana","DEMO-123")==plateKey);
+    assert(drive("","demo 123")==plateKey);
+    assert(drive("","DEMO-123",false)=="vehicles/ana/560");
+    assert(drive("","DEMO-124")=="vehicles/ana/560");
     assert(drive("")=="vehicles/ana/560");
+    assert(parking.select(lib,&second,560,16,78,"","DEMO-123",true,true)==plateKey);
+    assert(parking.select(lib,&second,560,16,78,"","",true,true).empty());
+    assert(parking.select(lib,&second,560,16,78,"","DEMO-124",true,true).empty());
+    assert(parking.select(lib,&second,562,16,78,"","DEMO-123",true,true).empty());
     assert(drive("Ines").empty()&&drive("").empty());
     std::ifstream defaults("config/SyncMP.ini");
     std::string ini((std::istreambuf_iterator<char>(defaults)),{});

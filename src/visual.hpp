@@ -73,7 +73,25 @@ template<class Fn> void eachFrame(RwFrame* f,Fn& cb){
     cb(f);
     for(auto* sub=f->child;sub;sub=sub->next)eachFrame(sub,cb);
 }
-inline bool wheel(const std::string& s){return s.starts_with("wheel_")&&s.ends_with("_dummy");}
+// A plain "wheel_dummy" can group all four wheels. Only the actual
+// wheel positions take an instance of the tire geometry.
+inline bool wheel(const std::string& s){
+    return s=="wheel_rf_dummy" || s=="wheel_lf_dummy" ||
+           s=="wheel_rb_dummy" || s=="wheel_lb_dummy" ||
+           s=="wheel_rm_dummy" || s=="wheel_lm_dummy";
+}
+inline bool damagePanel(const std::string& s){
+    return s=="bonnet_dummy" || s=="boot_dummy" || s=="windscreen_dummy" ||
+           s=="bump_front_dummy" || s=="bump_rear_dummy" ||
+           s=="door_lf_dummy" || s=="door_rf_dummy" || s=="door_lr_dummy" || s=="door_rr_dummy";
+}
+inline void alignPanel(RwFrame* f){
+    // GTA collapses the intact/damaged mesh onto its animated pivot. Keep
+    // the frame names for state tracking but avoid applying its offset twice.
+    auto& m=f->modelling;
+    m.right={1,0,0};m.up={0,1,0};m.at={0,0,1};m.pos={};
+    m.flags=rwMATRIXTYPEORTHONORMAL | rwMATRIXINTERNALIDENTITY;
+}
 inline bool movable(const std::string& s) {
     return (s.ends_with("_dummy") && s!="chassis_dummy") || s=="wheel_front" || s=="wheel_rear" ||
         s=="forks_front"||s=="forks_rear"||s=="rudder"||s=="moving_rotor"||
@@ -110,6 +128,23 @@ struct Part {
         m.flags&=~(rwMATRIXTYPEMASK|rwMATRIXINTERNALIDENTITY);
     }
 };
+// If Mod Loader already supplies this wheel, its live transform contains
+// the intended scale. Compare the mesh once per shared pair per draw, without
+// keeping pointers to the game's geometry across frames.
+struct WheelMatch {
+    const RpGeometry *source=nullptr,*donor=nullptr;
+    bool equal=false;
+    bool matches(const RpGeometry* a,const RpGeometry* b){
+        if(!a||!b || a->numVertices<3 || a->numVertices>65535 ||
+           a->numVertices!=b->numVertices || a->numTriangles!=b->numTriangles ||
+           !a->morphTarget || !b->morphTarget || !a->morphTarget->verts || !b->morphTarget->verts)return false;
+        if(source==a && donor==b)return equal;
+        source=a;donor=b;
+        equal=std::memcmp(a->morphTarget->verts,b->morphTarget->verts,
+                          size_t(a->numVertices)*sizeof(RwV3d))==0;
+        return equal;
+    }
+};
 inline float wheelDiameter(const RpGeometry* g){
     if(!g || !g->morphTarget || !g->morphTarget->verts ||
         g->numVertices<3 || g->numVertices>65535)return 0;
@@ -125,7 +160,33 @@ inline float wheelDiameter(const RpGeometry* g){
 struct Restore {void* where; uint32_t value;};
 static_assert(sizeof(Restore)==8);
 
+// The renderer already set up the world lights. Only mirror GTA's vehicle
+// material initialization and environment map strength on the replacement.
+struct VehicleLighting {
+    using Setup = RpAtomic* (__cdecl*)(RpAtomic*);
+    using Light = float (__thiscall*)(void*, bool);
+    using Coeff = RpMaterial* (__cdecl*)(RpMaterial*,void*);
+    Setup setup=nullptr;
+    Light level=nullptr;
+    Coeff coefficient=nullptr;
+    int last=-1;
+    // plugin-sdk, 1.0 US: CustomPipeAtomicSetup, GetLightingFromCol,
+    // SetEnvMapCoeffCB. The latter takes a scaled integer as its user data.
+    static VehicleLighting game(){
+        return {reinterpret_cast<Setup>(0x5DA610),reinterpret_cast<Light>(0x5447B0),
+                reinterpret_cast<Coeff>(0x4C88B0)};
+    }
+    void update(float ambient,const std::vector<RpMaterial*>& materials){
+        if(!coefficient || !std::isfinite(ambient) || ambient<0.f || ambient>8.f)return;
+        // Same thousandths as CVehicleModelInfo::SetEnvMapCoeff.
+        const int value=int(ambient*.4f*1000.f);
+        if(value==last)return;
+        for(auto* m:materials)coefficient(m,reinterpret_cast<void*>(uintptr_t(value)));
+        last=value;
+    }
+};
 struct Visual {
+    VehicleLighting lighting;
     RpClump* clump=nullptr;
     RwTexDictionary* dict=nullptr;
     std::vector<Part> parts;
@@ -178,6 +239,7 @@ struct Visual {
         Part* tireSource=nullptr;
         bool body=false;
         std::set<RpMaterial*> unique;
+        std::vector<RpAtomic*> renderables;
         eachAtomic(clump,[&](RpAtomic* a){
             RwFrame* f=frame(a);
             if(!f||!a->geometry){visible(a,false);return;}
@@ -185,6 +247,12 @@ struct Visual {
             bool hidden=name.find("_vlo")!=name.npos||name.ends_with("_lo")||name.starts_with("extra");
             if(hidden){visible(a,false);return;}
             if(name=="chassis"||name=="chassis_hi"||name=="chassis_ok")body=true;
+            // Some exporters name the main mesh body or buda. Only accept a
+            // real mesh directly under chassis_dummy, never a moving part.
+            if((name=="body" || name=="buda") && parent(f) &&
+               node(parent(f))=="chassis_dummy" && a->geometry->numVertices>=3 &&
+               a->geometry->numTriangles>0 && a->geometry->matList.numMaterials>0)
+                body=true;
             auto* part=partOf(f);
             unsigned state=name.find("_dam")!=name.npos ? 2 : name.find("_ok")!=name.npos ? 1 : 0;
             visible(a,state!=2);
@@ -193,7 +261,7 @@ struct Visual {
                 if(state==2)part->hasDamage=true;
                 if(part->tire && state!=2 && (!tire||name=="wheel")){tire=a;tireSource=part;}
             }
-            rw.env(a,nullptr);
+            renderables.push_back(a);
             auto& list=a->geometry->matList;
             bool transparent=false;
             for(int i=0;i<list.numMaterials;++i)if(auto m=list.materials[i]){
@@ -204,19 +272,30 @@ struct Visual {
         });
         const bool sedan=kind=="car"||kind=="mtruck"||kind=="quad";
         if(unique.empty()||(sedan&&(!body||!tire)))return false;
+        // Configure original atomics only. Wheel clones inherit the pipeline
+        // and share materials with the source. Never edit the native clump.
+        if(sedan && std::count_if(parts.begin(),parts.end(),[](const Part& p){return p.tire;})<4)return false;
+        if(kind=="car")for(auto& part:parts)if(damagePanel(part.name)){
+            for(auto [a,variant]:part.objects)
+                if(variant && parent(frame(a))==part.dst)alignPanel(frame(a));
+        }
+        for(auto* a:renderables){
+            if(lighting.setup)lighting.setup(a);
+            rw.env(a,nullptr);
+        }
         // GTA collapses the main wheel onto its dummy before cloning it.
         // Leaving the original on the child applies a second transform to RF only.
         if(sedan && frame(tire)!=tireSource->dst && node(frame(tire))=="wheel")
             rw.RpAtomicSetFrameFn(tire,tireSource->dst);
-        int wheels=0;
+        const bool glassWheel=tire && std::find(glass.begin(),glass.end(),tire)!=glass.end();
         for(auto& p:parts)if(p.tire){
-            ++wheels;
             if(p.objects.empty()&&tire){
                 auto* copy=rw.RpAtomicCloneFn(tire);
                 if(!copy)return false;
                 rw.RpAtomicSetFrameFn(copy,p.dst);
                 rw.RpClumpAddAtomicFn(clump,copy);
                 p.objects.emplace_back(copy,0);
+                if(glassWheel)glass.push_back(copy);
             }
             for(auto [a,variant]:p.objects)if(variant!=2)
                 p.diameter=std::max(p.diameter,wheelDiameter(a->geometry));
@@ -228,7 +307,7 @@ struct Visual {
         }
         changes.resize(4*mats.size()+1);
         for(auto* m:mats)if(m->texture && !_strnicmp(m->texture->name,"carplate",8))plates.push_back(m);
-        return !sedan || wheels>=4;
+        return true;
     }
     void sync(RpClump* current,RwTexture* customPlate=nullptr){
         // The game has already set the plate texture and vehicle colours for this draw.
@@ -255,6 +334,7 @@ struct Visual {
             for(auto& p:parts)if(!p.src&&!_strnicmp(name,p.name.c_str(),24)){p.src=f;break;}
         };
         eachFrame(root(current),match);
+        WheelMatch wheels;
         eachAtomic(current,[&](RpAtomic* a){
             auto* f=frame(a);
             // Some loaders leave _ok / _dam or a tuned wheel on a child node.
@@ -264,6 +344,12 @@ struct Visual {
                 if(a->object.object.flags&rpATOMICRENDER){
                     p.state|=8;
                     p.state|=rw.flags(a)&3;
+                    if(p.tire)for(auto [obj,variant]:p.objects){
+                        if(variant!=2 && wheels.matches(a->geometry,obj->geometry)){
+                            p.state|=16; // Keep GTA's scale for this matching wheel.
+                            break;
+                        }
+                    }
                 }
                 return;
             }
@@ -278,7 +364,7 @@ struct Visual {
                 if(p.tire)m.pos.z=z;
                 m.flags&=~rwMATRIXINTERNALIDENTITY;
             }
-            p.scaleWheel(sizes);
+            if(!(p.state&16))p.scaleWheel(sizes);
             const bool damaged=(p.state&2)&&!(p.state&1)&&p.hasDamage;
             for(auto [a,variant]:p.objects){
                 const bool absent=(p.state&12)==4;
@@ -287,6 +373,9 @@ struct Visual {
         }
         root(clump)->modelling=*rw.RwFrameGetLTMFn(root(current));
         rw.RwFrameUpdateObjectsFn(root(clump));
+    }
+    void lightFor(void* car){
+        if(car && !texturesOnly && lighting.level)lighting.update(lighting.level(car,false),mats);
     }
     void colors(){
         if(texturesOnly)return;

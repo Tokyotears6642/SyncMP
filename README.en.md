@@ -1,4 +1,4 @@
-# SyncMP 1.4.2
+# SyncMP 1.4.3
 
 **By [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
@@ -65,9 +65,24 @@ Replacements are visual. Every PC needs its own files and matching rules to disp
 
 The viewer allows you to inspect, rotate, zoom with the mouse wheel and compare models. It supports TXD textures using DXT1, DXT3 and DXT5.
 
+### A single patrol car with Mod Loader
+
+Keep your usual `copcarla` in Mod Loader. For the Los Santos police car (596) with plate `LSPD-123`, put the replacement in these two files and run `/rld` after changing the library.
+
+```text
+SyncMP/
+  Plates/
+    LSPD-123_copcarla.dff
+    LSPD-123_copcarla.txd
+```
+
+Enable `Vehicles=1` and `MatchPlate=1` under `[SyncMP]`. Matching uses the vehicle model and the plate text sent by SA-MP. A 3D label alone cannot supply that text. Other plates follow the normal driver and global rules. Without a matching rule, GTA draws the car loaded by Mod Loader. If the geometry is already correct and only the livery differs, a TXD alone replaces matching texture names on the native model.
+
+Version 1.4.3 recognizes `body` and `buda` meshes directly under `chassis_dummy`. Full car replacements use GTA's vehicle material setup and update reflections with local lighting. Matching wheels keep the scale of the car already in memory. F9 preserves decal colors and uses a neutral preview for the four variable paint channels. To compare in game, use the same paint, weather, time and graphics settings. Check the load status in `SyncMP/SyncMP.log` if the base model is still visible.
+
 ### Troubleshooting vehicles
 
-With the game closed, replace `SyncMP.asi` and restart GTA. The `/rld` command reloads your library, not the plugin. Open **F9**, rotate the car and check the cabin and all four wheels. Version 1.4.2 draws glass separately and raises the preview limit to 600,000 triangles. In game, SyncMP uses the front and rear sizes in `data/vehicles.ide` to correct wheel scale on compatible cars. GTA keeps control of tuning parts, seats and character animations.
+With the game closed, replace `SyncMP.asi` and restart GTA. The `/rld` command reloads your library, not the plugin. Open **F9**, rotate the car and check the cabin and all four wheels. The preview draws glass separately and raises the preview limit to 600,000 triangles. In game, SyncMP uses the front and rear sizes in `data/vehicles.ide` to correct wheel scale on compatible cars. GTA keeps control of tuning parts, seats and character animations.
 
 If you still see an empty cabin or a warning such as `0x6E7`, compare the same vehicle with its replacement disabled in F9. Try it stock and with the same upgrade. Report the base model, part, SA-MP version and which combination triggers the issue. A DFF must include the interior geometry. File size alone cannot tell you whether it does.
 

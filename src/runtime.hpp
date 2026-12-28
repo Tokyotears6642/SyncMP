@@ -215,6 +215,7 @@ struct Runtime {
                 if(a.cat=="vehicles"){
                     l.car=std::make_unique<Visual>();
                     if(auto w=library.wheels.find(a.id);w!=library.wheels.end())l.car->sizes=w->second;
+                    if(!a.dff.empty() && library.kinds[a.id]=="car")l.car->lighting=VehicleLighting::game();
                     good=l.car->load(data.model,data.tex,library.kinds[a.id],a.dff.empty(),options.gameTxd);
                 }else good=actors::loadMemory(a.key,data.model,data.tex,a.cat=="skins");
                 if(good){
@@ -344,6 +345,7 @@ struct Runtime {
         model.sync(current,plate);
         if(model.texturesOnly){carDraw=&model;return;}
         if(draw.begin(current,model)){
+            model.lightFor(obj);
             if(options.ivf)model.colors();
             vehiclePass.render(model,gameDevice());
         }

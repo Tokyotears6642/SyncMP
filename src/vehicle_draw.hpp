@@ -83,6 +83,7 @@ struct VehiclePass {
         saved.reserve(std::max(car.translucent.size(),car.solid.size()));
         // Keep the previous cutout threshold for bodywork. Discard only
         // zero-alpha pixels on the second pass, with depth testing intact.
+        bool complete=false;
         if(set(rwRENDERSTATEALPHATESTFUNCTION,rwALPHATESTFUNCTIONGREATER)
            && set(rwRENDERSTATEALPHATESTFUNCTIONREF,std::min(ref,254u))){
             hide(car.translucent);
@@ -93,11 +94,15 @@ struct VehiclePass {
                 for(auto a:car.glass)
                     if((a->object.object.flags&rpATOMICRENDER)&&a->renderCallBack)a->renderCallBack(a);
                 restore();
+                complete=true;
             }
-        }else rw.RpClumpRenderFn(car.clump);
+        }
         set(rwRENDERSTATEZWRITEENABLE,write);
         set(rwRENDERSTATEALPHATESTFUNCTIONREF,ref);
         set(rwRENDERSTATEALPHATESTFUNCTION,func);
+        // A driver or rendering plugin may reject an individual state.
+        // Retry with the original settings so windows are still drawn.
+        if(!complete)rw.RpClumpRenderFn(car.clump);
     }
 };
 }

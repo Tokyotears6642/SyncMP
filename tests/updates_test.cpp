@@ -16,7 +16,7 @@ int main(int argc,char** argv) {
     };
     assert(compare("v1.4.0")==Status::current && compare("1.3.9")==Status::current);
     assert(compare("v1.4.1")==Status::newer && compare("1.10.0")==Status::newer);
-    assert(compare("v1.4.2","1.4.1")==Status::newer && compare("v1.4.2","1.4.2")==Status::current);
+    assert(compare("v1.4.3","1.4.2")==Status::newer && compare("v1.4.3",SYNCMP_VERSION)==Status::current);
     assert(compare("v2.0.0","1.20.10")==Status::newer);
     for(auto tag:{"","1.4","v1.04.1","v1.4.0-beta","v2.0.0.0","v-2.0.0","v9999999999999.2.1"})
         assert(compare(tag)==Status::unavailable);

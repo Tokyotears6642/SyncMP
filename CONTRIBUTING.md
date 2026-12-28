@@ -1,4 +1,4 @@
-# Contribuir y compilar SyncMP 1.4.2
+# Contribuir y compilar SyncMP 1.4.3
 
 [English](CONTRIBUTING.en.md) · [Volver al README](README.md)
 
@@ -47,6 +47,8 @@ El script comprueba selección de la biblioteca por personaje y servidor, persis
 .\tests\test_showroom_vehicle.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+La prueba de dibujo también ejecuta `vehicle_lighting.cpp`. Comprueba nombres de carrocería, ruedas compartidas, intensidad de reflejos y orden de llamadas simuladas a RenderWare. Probá un par DFF/TXD con Mod Loader y luego por matrícula con la misma cámara, pintura, hora y clima. Incluí dos autos del mismo modelo bajo distinta luz, otra matrícula y un reemplazo de solo TXD. Indicá qué complementos gráficos usaste.
 
 Para cambios en autos, ejecutá las dos pruebas de vehículos. Cubren piezas de tuning nativas, cambios durante el dibujo, escala de ruedas, profundidad del vidrio, restauración del estado gráfico y un modelo sintético de 467.500 triángulos. En partida, compará el mismo auto con y sin reemplazo, antes y después del tuning y al volver a entrar en el área.
 

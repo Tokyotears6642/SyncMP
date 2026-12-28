@@ -1,4 +1,4 @@
-# Contributing to and building SyncMP 1.4.2
+# Contributing to and building SyncMP 1.4.3
 
 [Español](CONTRIBUTING.md) · [Back to README](README.en.md)
 
@@ -47,6 +47,8 @@ This script checks character- and server-specific library selection, vehicle per
 .\tests\test_showroom_vehicle.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+The vehicle draw script also runs `vehicle_lighting.cpp`. It checks chassis aliases, shared wheels, reflection coefficients and callback order with simulated RenderWare calls. Test a DFF/TXD pair through Mod Loader and then by plate with the same camera, paint, time and weather. Include two cars sharing a model in different lighting, a mismatched plate and a TXD-only replacement. Record any graphics plugins in use.
 
 For vehicle changes, run both vehicle tests. They cover native tuning attachments, changes during drawing, wheel scaling, glass depth, render state restoration and a synthetic 467,500-triangle preview. In game, compare the same car with and without a replacement, before and after tuning and after streaming it back in.
 

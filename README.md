@@ -1,4 +1,4 @@
-# SyncMP 1.4.2
+# SyncMP 1.4.3
 
 **Por [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
@@ -65,9 +65,24 @@ Los reemplazos son visuales. Cada PC necesita sus propios archivos y reglas para
 
 El visor permite inspeccionar el modelo, rotarlo, acercarlo con la rueda y comparar entradas. Es compatible con texturas TXD DXT1, DXT3 y DXT5.
 
+### Una patrulla por matrícula con Mod Loader
+
+Dejá tu `copcarla` habitual en Mod Loader. Para cambiar la patrulla de Los Santos (596) con matrícula `LSPD-123`, colocá el reemplazo en estos dos archivos y usá `/rld` tras modificar la biblioteca.
+
+```text
+SyncMP/
+  Plates/
+    LSPD-123_copcarla.dff
+    LSPD-123_copcarla.txd
+```
+
+Activá `Vehicles=1` y `MatchPlate=1` en `[SyncMP]`. La selección usa el modelo y la matrícula que envía SA-MP. Un texto 3D por sí solo no aporta esa matrícula. Las demás patentes siguen las reglas del conductor y de Global. Si no hay coincidencia, GTA dibuja la patrulla de Mod Loader. Si ya tenés la carrocería correcta y solo cambia la gráfica, podés usar únicamente el TXD para reemplazar texturas del mismo nombre.
+
+La 1.4.3 reconoce las mallas `body` y `buda` que cuelgan directamente de `chassis_dummy`. Los reemplazos completos de autos usan la preparación de materiales de GTA y ajustan los reflejos según la iluminación del lugar. Si la rueda coincide con la que ya tiene el auto, conserva su escala. F9 respeta los colores de las calcomanías y muestra una pintura neutra para los cuatro canales variables. Para comparar en partida, mantené los mismos colores, clima, hora y ajustes gráficos. Si todavía ves el auto base, revisá el estado de carga en `SyncMP/SyncMP.log`.
+
 ### Si un auto se ve mal
 
-Con el juego cerrado, reemplazá `SyncMP.asi` y volvé a abrir GTA. El comando `/rld` recarga la biblioteca. Para actualizar el complemento hace falta reiniciar el juego. Abrí **F9**, girá el auto y revisá la cabina y las cuatro ruedas. La 1.4.2 dibuja los vidrios por separado y sube el límite del visor a 600.000 triángulos. En partida, SyncMP usa las medidas de cada eje de `data/vehicles.ide` para corregir la escala de las ruedas en autos compatibles. GTA sigue controlando el tuning, los asientos y las animaciones del personaje.
+Con el juego cerrado, reemplazá `SyncMP.asi` y volvé a abrir GTA. El comando `/rld` recarga la biblioteca. Para actualizar el complemento hace falta reiniciar el juego. Abrí **F9**, girá el auto y revisá la cabina y las cuatro ruedas. El visor dibuja los vidrios por separado y sube el límite del visor a 600.000 triángulos. En partida, SyncMP usa las medidas de cada eje de `data/vehicles.ide` para corregir la escala de las ruedas en autos compatibles. GTA sigue controlando el tuning, los asientos y las animaciones del personaje.
 
 Si seguís viendo la cabina vacía o un aviso como `0x6E7`, desactivá ese reemplazo en F9 y compará el mismo auto. Probalo de fábrica y con la misma pieza de tuning. Al reportarlo, indicá el modelo base, la pieza, la versión de SA-MP y en qué combinación falla. El interior tiene que estar modelado en el DFF. El peso del archivo por sí solo no alcanza para saberlo.
 

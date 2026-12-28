@@ -31,6 +31,14 @@ struct Scene {
 };
 
 int main(){
+    for(RwRGBA c:{RwRGBA{255,255,255,255},RwRGBA{31,255,36,80},RwRGBA{255,103,214,128}}){
+        auto tint=vehicleTint(c);
+        assert(tint.red==c.red&&tint.green==c.green&&tint.blue==c.blue&&tint.alpha==c.alpha);
+    }
+    for(RwRGBA c:{RwRGBA{60,255,0,255},RwRGBA{255,0,175,80},RwRGBA{0,255,255,160},RwRGBA{255,0,255,255}}){
+        auto tint=vehicleTint(c);
+        assert(tint.red==210&&tint.green==211&&tint.blue==215&&tint.alpha==c.alpha);
+    }
     Scene scene;
     const auto interior=plane({255,0,0,255},.6f);
     const auto window=plane({0,0,255,128},-.6f);
@@ -91,7 +99,7 @@ int main(){
     RwV3d vertices[]={{0,0,0},{1,0,0},{0,1,0}};
     std::vector<RpTriangle> triangles(93500);
     for(auto& t:triangles){t.vertIndex[1]=1;t.vertIndex[2]=2;}
-    RpMaterial mat{};mat.color={96,96,96,255};auto material=&mat;
+    RpMaterial mat{};mat.color={255,255,255,255};auto material=&mat;
     g.matList.materials=&material;g.matList.numMaterials=1;
     g.triangles=triangles.data();g.numTriangles=int(triangles.size());g.numVertices=3;
     morph.verts=vertices;g.morphTarget=&morph;
@@ -102,7 +110,8 @@ int main(){
         a.geometry=&g;a.object.object.parent=&root;visible(&a,true);
     }
     scene.screen.clear();
-    scene.screen.build(&c,false,Screen::Source{});
+    scene.screen.build(&c,false,Screen::Source{},true);
     assert(scene.screen.faces.size()==5*triangles.size());
+    assert(scene.screen.faces.front().tint.red==255);
     std::cout<<"OK vehicle glass, per-pixel depth, alpha composition, 467500 faces, unchanged skin preview\n";
 }

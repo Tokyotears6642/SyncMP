@@ -87,5 +87,22 @@ int main(){
     rw.RpClumpRenderFn=[](RpClump* c){++bodyDraws;assert(window.color.alpha==102);return c;};
     pass.render(model,nullptr);states[rwRENDERSTATEZWRITEENABLE]=0;pass.render(model,&d);
     assert(bodyDraws==2002&&windowDraws==1000&&states[rwRENDERSTATEZWRITEENABLE]==0);
+    // If a rendering plugin rejects the second pass, the fallback sees
+    // the original states and draws the glass too.
+    states[rwRENDERSTATEZWRITEENABLE]=1;
+    d.fpRenderStateSet=[](RwRenderState k,void* in)->RwBool{
+        if(k==rwRENDERSTATEALPHATESTFUNCTIONREF && !in)return 0;
+        states[k]=uintptr_t(in);return 1;
+    };
+    rw.RpClumpRenderFn=[](RpClump* c){
+        ++bodyDraws;
+        if(bodyDraws==2003)assert(window.color.alpha==0);
+        else assert(window.color.alpha==102 && states[rwRENDERSTATEZWRITEENABLE]==1 &&
+            states[rwRENDERSTATEALPHATESTFUNCTIONREF]==100 &&
+            states[rwRENDERSTATEALPHATESTFUNCTION]==rwALPHATESTFUNCTIONGREATEREQUAL);
+        return c;
+    };
+    pass.render(model,&d);
+    assert(bodyDraws==2004 && windowDraws==1000 && pass.saved.empty());
     std::cout<<"OK: 2000 passes, mixed materials, tuned wheels, detached components, stock state and fallback\n";
 }
