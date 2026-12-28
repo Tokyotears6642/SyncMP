@@ -1,4 +1,4 @@
-# Contributing to and building SyncMP 1.4.3
+# Contributing to and building SyncMP 1.4.5
 
 [Español](CONTRIBUTING.md) · [Back to README](README.en.md)
 
@@ -47,6 +47,12 @@ This script checks character- and server-specific library selection, vehicle per
 .\tests\test_showroom_vehicle.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+### Animation checks
+
+The build includes the identifier table in `src/anim_catalog.inc`. It needs no game files. To audit that table, provide a directory with GTA SA and a plain text list of 1,812 lines in `ID LIBRARY clip` format. Run `py -3.11 tools/animation_catalog.py "GTA_PATH" "ids.txt" --check`. Only metadata belongs in Git. Keep animation files and models local.
+
+After the local suite, run `.\build\local-test\anim_preview_test.exe "GTA_PATH"` with an installation containing the original animation archives and SA-MP. Check F9 search, favorites after reopening, Space and `/stopanim`, and verify the result with two clients. Inspect IDs 0 and 1003, distance 15 m, a nearby idle player, a phone call and an object-only ID. Keep client rules and the [optional Pawn tests](server/README.en.md) aligned.
 
 The vehicle draw script also runs `vehicle_lighting.cpp`. It checks chassis aliases, shared wheels, reflection coefficients and callback order with simulated RenderWare calls. Test a DFF/TXD pair through Mod Loader and then by plate with the same camera, paint, time and weather. Include two cars sharing a model in different lighting, a mismatched plate and a TXD-only replacement. Record any graphics plugins in use.
 

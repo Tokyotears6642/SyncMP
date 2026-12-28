@@ -1,4 +1,4 @@
-# Contribuir y compilar SyncMP 1.4.3
+# Contribuir y compilar SyncMP 1.4.5
 
 [English](CONTRIBUTING.en.md) · [Volver al README](README.md)
 
@@ -47,6 +47,12 @@ El script comprueba selección de la biblioteca por personaje y servidor, persis
 .\tests\test_showroom_vehicle.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+### Pruebas de animaciones
+
+La compilación usa la tabla de identificadores de `src/anim_catalog.inc` y funciona sin archivos del juego. Para auditarla, usá la carpeta de GTA SA y un archivo de 1.812 líneas con formato `ID BIBLIOTECA nombre`. Ejecutá `py -3.11 tools/animation_catalog.py "RUTA_GTA" "ids.txt" --check`. Subí solo los identificadores y metadatos. Conservá los archivos de animación y los modelos en tu PC.
+
+Después de las pruebas locales, ejecutá `.\build\local-test\anim_preview_test.exe "RUTA_GTA"` con los archivos de animación originales y SA-MP. Revisá búsqueda, persistencia de favoritas, Espacio y `/stopanim`. Verificá la copia con dos clientes, IDs 0 y 1003, distancia de 15 m, alguien quieto en primer plano, una llamada y un ID de objeto. Mantené las reglas del cliente alineadas con las [pruebas del módulo Pawn](server/README.md).
 
 La prueba de dibujo también ejecuta `vehicle_lighting.cpp`. Comprueba nombres de carrocería, ruedas compartidas, intensidad de reflejos y orden de llamadas simuladas a RenderWare. Probá un par DFF/TXD con Mod Loader y luego por matrícula con la misma cámara, pintura, hora y clima. Incluí dos autos del mismo modelo bajo distinta luz, otra matrícula y un reemplazo de solo TXD. Indicá qué complementos gráficos usaste.
 

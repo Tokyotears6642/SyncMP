@@ -4,7 +4,7 @@ cd /d "%~dp0"
 if not exist build mkdir build
 call env.cmd || exit /b 1
 rc /nologo /fo build\defaults.res src\defaults.rc || exit /b 1
-if not exist build\0.3.DL-1\CEntity.obj (call build_api.cmd || exit /b 1)
+if not exist build\0.3.DL-1\CRemotePlayer.obj (call build_api.cmd || exit /b 1)
 if not exist build\0.3.DL-1\CTextDrawSelection.obj (call build_api.cmd || exit /b 1)
 if not exist build\0.3.DL-1\CRect.obj (cl %FLAGS% /c /Fo:build\0.3.DL-1\\ %SAMP%\CPoint.cpp %SAMP%\CRect.cpp || exit /b 1)
 if not exist build\imgui_widgets.obj (

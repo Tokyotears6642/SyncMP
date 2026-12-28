@@ -105,6 +105,7 @@ struct Runtime {
     }
     explicit Runtime(fs::path path):game(path),root(path/"SyncMP"),ini(path/"SyncMP.ini"){
         for(auto dir:{"Characters","Global","Servers","Plates","Packs","Inbox","Exports","Covers","Settings/Accessories",".syncmp"})fs::create_directories(root/dir);
+        state.gameRoot=game;
         settings.ini=ini;config(false);
         std::ifstream block(root/"Settings/Disabled.txt");
         for(std::string s;getline(block,s)&&muted.size()<10000;)if(!s.empty()&&s.size()<512)muted.insert(s);
@@ -389,6 +390,9 @@ struct Runtime {
     }
     void execute(std::string op,const ui::Item& item){
         if(op=="save"){config(true);log("Preferencias guardadas");}
+        if(op=="anim"||op=="animLoop"){
+            copyanim::playId(copyanim::parseCatalog(item.key),op=="animLoop");return;
+        }
         if(op=="reloadChat")reloadNotice=true;
         if(op=="reload"||op=="reloadChat"){
             auto oldCommon=options.gameTxd;

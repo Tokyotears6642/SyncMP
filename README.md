@@ -1,4 +1,4 @@
-# SyncMP 1.4.3
+# SyncMP 1.4.5
 
 **Por [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
@@ -115,14 +115,35 @@ Ajustá las rutas y los nombres a tus archivos. Para actualizar un paquete, usá
 
 ## Animaciones
 
+Abrí **F9 → Animaciones** o escribí `/animsync`. Buscá por nombre, biblioteca o ID. Usá la estrella para guardar un gesto en **Favoritas**. Arrastrá el maniquí para girarlo, pausá la vista o mové la barra de tiempo. Marcá **Repetir** para reproducir el gesto en bucle. **Probar en mi personaje** cierra el menú e intenta aplicarlo a tu personaje. Cancelá con Espacio.
+
+![Catálogo de animaciones y visor de poses en F9](docs/animaciones.png)
+
+| Origen | Qué podés hacer |
+| --- | --- |
+| SA-MP, IDs 1–1812 | Identificar las 1.812 entradas. Hay 611 gestos habilitados a pie por defecto. Los objetos, las tareas de vehículos y otros estados reservados siguen identificados. |
+| 19 acciones especiales | Consultar su nombre y código. Doce tienen equivalente visual, como bailar, fumar o hablar por teléfono. La copia conserva el estado de juego y no transfiere objetos, esposas ni efectos. |
+| Adultos, IDs locales 2001–2040 | Las 40 animaciones adicionales de `BLOWJOBZ` y `SNM` dependen de las bibliotecas instaladas en tu GTA. Carecen de ID nativo de SA-MP. |
+| Cinemáticas, IDs locales 3001–3974 | Consultar las 974 entradas. En la instalación probada, el visor reproduce 548 clips humanos. Las tareas de cinemática se mantienen fuera del personaje. |
+
+La vista previa lee los archivos de tu GTA y usa un maniquí 3D de proporciones genéricas. También pudimos previsualizar 1.715 animaciones nativas y las 40 adicionales. Hay entradas que solo mueven la cara, las manos u objetos. En partida se utilizan los reemplazos de Mod Loader que conservan la biblioteca y el nombre. Los archivos de otra PC no se transfieren.
+
 | Comando | Función |
 | --- | --- |
-| `/copyanim` | Copiar el gesto del jugador a pie más cercano en un radio de 15 m. |
+| `/animsync` | Abrir el catálogo de animaciones. |
+| `/playanim ID` | Reproducir un gesto por ID del catálogo. Probá `/playanim 945` para saludar. |
+| `/copyanim` | Copiar el gesto compatible más cercano en un radio de 15 m. |
 | `/copyanim ID` | Copiar la animación del jugador indicado, a una distancia de hasta 15 m y estando a pie. |
 | `/animinfo [ID]` | Ver la animación del jugador indicado o del más cercano. Usá tu propio ID para consultar la tuya. |
 | `/lastanim` | Volver a reproducir la última animación copiada. |
 
 **Probalo con un amigo.** Si su ID es 24 y está saludando, escribí `/animinfo 24`, luego `/copyanim 24`. Tu amigo puede dejar de saludar. Pulsá Espacio para cancelar y usá `/lastanim` para repetir el gesto.
+
+**Cuando hay mucha gente.** Con un ID, SyncMP consulta solo a ese jugador. Sin ID, omite a quienes están quietos o haciendo algo que no se puede copiar. `/animinfo` sin ID sigue mostrando al jugador visible más cercano.
+
+**Si falla la copia.** Usá `/animinfo 24` para consultar al jugador 24. Si SA-MP informa reposo o falta el ID, el cliente también revisa los gestos visibles. El chat distingue entre personaje sin cargar, otro interior, distancia, biblioteca ausente y animación incompatible. En `/copyanim` poné el ID del jugador. En `/playanim` poné el número del catálogo.
+
+**Preferencias locales.** Las estrellas se guardan en `SyncMP/Settings/AnimationFavorites.txt`. En el archivo opcional `SyncMP/Settings/Animations.txt` escribí una regla por línea. Usá `-945` para desactivar el saludo o `+926` para habilitar el gesto de esconderse. Recargá con `/rld`. Los grupos opcionales son 383–384, 606–608, 841–842, 851–852 y 925–931. Se siguen respetando las restricciones del servidor.
 
 **Servidores con el módulo Pawn.** El servidor aplica la copia para que la vean los jugadores cercanos, incluso sin el ASI. Podés cancelarla con Espacio (sprint a pie) o `/stopanim`. Consultá la [guía para administradores](server/README.md) para activar este modo.
 

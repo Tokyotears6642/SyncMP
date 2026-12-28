@@ -25,6 +25,7 @@ struct PackDraft {
 };
 
 struct State {
+    std::filesystem::path gameRoot;
     std::vector<Item> items;
     std::string player, server, message, selection;
     std::vector<std::string> log;
@@ -50,6 +51,7 @@ inline State state;
 void install();
 void toggle();
 void focusVehicles();
+void focusAnimations();
 void focusCharacters();
 void focusLibrary();
 bool open();

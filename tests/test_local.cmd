@@ -5,6 +5,8 @@ call env.cmd || exit /b 1
 if not exist build\local-test mkdir build\local-test
 cl %FLAGS% /Fo:build\local-test\\ tests\copyanim_test.cpp /link /OUT:build\local-test\copyanim_test.exe || exit /b 1
 build\local-test\copyanim_test.exe || exit /b 1
+cl %FLAGS% /Fo:build\local-test\\ tests\anim_preview_test.cpp /link /OUT:build\local-test\anim_preview_test.exe || exit /b 1
+build\local-test\anim_preview_test.exe || exit /b 1
 cl %FLAGS% /Fo:build\local-test\\ tests\local_library.cpp /link /OUT:build\local-test\local_library.exe || exit /b 1
 build\local-test\local_library.exe || exit /b 1
 set "SYNCMP_TEST_EXE="

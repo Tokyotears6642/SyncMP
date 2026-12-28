@@ -1,4 +1,4 @@
-# SyncMP 1.4.3
+# SyncMP 1.4.5
 
 **By [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
@@ -115,14 +115,35 @@ Adjust paths and names to your files. To update an installed pack, use `install`
 
 ## Animations
 
+Open **F9 → Animaciones** or type `/animsync`. Search for a name, library or ID. Choose **Favoritas** to see starred items. Drag the mannequin to rotate it, pause the preview or scrub through the clip. Select **Repetir** to loop a gesture. **Probar en mi personaje** closes the menu and attempts to play the gesture on your character. Space cancels it.
+
+![The F9 animation browser and pose preview](docs/animaciones.png)
+
+| Source | What you can do |
+| --- | --- |
+| SA-MP IDs 1–1812 | Identify all 1,812 entries and play 611 on-foot gestures by default. Objects, vehicle tasks and other reserved states remain identifiable. |
+| 19 special actions | Inspect the action name and code. Twelve have a visual equivalent, including dancing, smoking and phone calls. No inventory, restraints, effects or gameplay flags are transferred. |
+| Adults, local IDs 2001–2040 | All 40 additional clips from `BLOWJOBZ` and `SNM` depend on the installed game libraries. They have no standard SA-MP ID. |
+| Cinematics, local IDs 3001–3974 | Browse all 974 entries. The preview supports 548 human clips on the tested installation. Cutscene tasks are never applied to the player. |
+
+The preview reads your local GTA files and uses a generic 3D mannequin. The installation tested also supported 1,715 native previews and all 40 additional clips. Some entries only animate faces, hands or objects. Mod Loader replacements with the same library and clip name are resolved in the running game. A custom file installed on another PC is not transferred.
+
 | Command | Function |
 | --- | --- |
-| `/copyanim` | Copy the nearest player on foot within 15 meters. |
+| `/animsync` | Open the animation catalog. |
+| `/playanim ID` | Play an enabled gesture by catalog ID. Try `/playanim 945` to wave. |
+| `/copyanim` | Copy the closest supported gesture within 15 meters. |
 | `/copyanim ID` | Copy the specified player's animation within 15 m while on foot. |
 | `/animinfo [ID]` | Inspect the specified player or the nearest player. Enter your own ID to check yourself. |
 | `/lastanim` | Replay the last copied animation. |
 
 **Try it with a friend.** If player 24 is waving, enter `/animinfo 24`, then `/copyanim 24`. Your friend can stop waving. Press Space to cancel your copy and use `/lastanim` to replay it.
+
+**In a crowd.** With an ID, SyncMP checks only that player. Without an ID it skips players who are idle or performing unsupported actions. Running `/animinfo` without an ID still inspects the nearest visible player.
+
+**If copying fails.** Run `/animinfo 24` to check player 24. With no animation ID or an idle report, the client also checks visible animation layers. A missing character, a different interior, distance, an unavailable library and an unsupported animation have separate messages. The ID in `/copyanim` is a player ID. The ID in `/playanim` is a catalog number.
+
+**Local preferences.** Stars are stored in `SyncMP/Settings/AnimationFavorites.txt`. In the optional `SyncMP/Settings/Animations.txt` add one line per change, e.g. `-945` to disable the wave or `+926` to allow a cowering gesture. Use `/rld` to reload. Only the optional sets 383–384, 606–608, 841–842, 851–852 and 925–931 can be added. The file cannot override server rules.
 
 **With the Pawn module.** The server applies the copied gesture so nearby players can see it even without the ASI. Press Space (sprint on foot) or use `/stopanim` to cancel. See the [server integration guide](server/README.en.md) to enable this mode.
 

@@ -6,6 +6,9 @@
 #include <d3d9.h>
 
 #include "menu.hpp"
+#include "animation_search.hpp"
+#include "anim_preview.hpp"
+#include <fstream>
 #include "street_art.hpp"
 #include "dialogue_font.hpp"
 #include "startup.hpp"
@@ -38,8 +41,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 namespace ui {
 namespace {
 
-enum Page { Library, Characters, Cars, Weapons, Accessories, Packs, Performance, Settings };
-constexpr const char* titles[] = {"Biblioteca", "Personajes", "Autos", "Armas", "Accesorios", "Paquetes", "Rendimiento", "Configuración"};
+enum Page { Library, Characters, Cars, Weapons, Accessories, Animations, Packs, Performance, Settings };
+constexpr const char* titles[] = {"Biblioteca", "Personajes", "Autos", "Armas", "Accesorios", "Animaciones", "Paquetes", "Rendimiento", "Configuración"};
 constexpr const char* categories[] = {"", "skins", "vehicles", "weapons", "accessories"};
 constexpr ImU32 bg = IM_COL32(16,16,24,255);
 constexpr ImU32 panel = IM_COL32(25,25,37,255);
@@ -417,6 +420,14 @@ void glyph(ImDrawList* dl, const ImVec2& p, int index, ImU32 color) {
         dl->AddCircle(pt(10, 10), s(2), color, 16, line);
         dl->AddLine(pt(10, 1), pt(10, 7), color, line);
         dl->AddLine(pt(10, 13), pt(10, 19), color, line);
+        break;
+    case Animations:
+        dl->AddCircle(pt(11,3),s(2),color,12,line);
+        dl->AddLine(pt(3,5),pt(10,8),color,line);
+        dl->AddLine(pt(10,8),pt(17,4),color,line);
+        dl->AddLine(pt(10,8),pt(9,12),color,line);
+        dl->AddLine(pt(9,12),pt(5,18),color,line);
+        dl->AddLine(pt(9,12),pt(16,16),color,line);
         break;
     case Packs:
         dl->AddRect(pt(3, 3), pt(17, 17), color, s(2), 0, line);
@@ -1335,6 +1346,8 @@ void loadFonts() {
     io.FontDefault = regular;
 }
 
+#include "animation_menu.inl"
+
 void drawMenu() {
     ImGuiIO& io = ImGui::GetIO();
     const float width = (std::min)(s(1116), io.DisplaySize.x * .96f);
@@ -1371,6 +1384,7 @@ void drawMenu() {
         if(ImGui::IsItemHovered())ImGui::SetTooltip("Cerrar");
         ImGui::SetCursorScreenPos(offset(hp,0,63));
         if (page <= Accessories) modelBrowser();
+        else if (page == Animations) animationBrowser();
         else if (page == Packs) packBrowser();
         else if (page == Performance) performance();
         else settings();
@@ -1608,6 +1622,11 @@ void toggle() {
     visible = true;
     syncmp::startupNote("Menu abierto");
     client::cursor(true);
+}
+
+void focusAnimations() {
+    page = Animations;
+    if (!visible) toggle();
 }
 
 void focusVehicles() {

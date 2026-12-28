@@ -116,6 +116,7 @@ void commands(){
     client::command("syncskin",skinId);client::command("carpreview",carPreview);
     for(auto n:{"reloadcars","reloadskins","reloadweapons"})client::command(n,reload);
     client::command("codsmp",menu);
+    client::command("animsync",[](const char*){ui::focusAnimations();});
     client::command("pedmodels",[](const char*){ui::focusCharacters();});
     client::command("cmodels",[](const char*){ui::focusLibrary();});
     const bool modelsReady=client::command("reloadmodels",reload);
