@@ -58,6 +58,7 @@ struct Library {
     std::map<std::string,std::pair<fs::path,uint64_t>> covers;
     std::map<std::string,std::vector<std::string>> adornments;
     std::map<int,std::string> kinds;
+    std::map<int,WheelSizes> wheels;
     std::vector<std::string> warnings;
     Models known;
     fs::path base;
@@ -173,6 +174,7 @@ struct Library {
             int id;std::string name,txd,kind;std::istringstream ss(ln);
             if(ss>>id>>name>>txd>>kind && id>=400&&id<=611){
                 kinds[id]=fold(kind);known[fold(name)]=known[std::to_string(id)]=id;
+                if(kinds[id]=="car")wheels[id]=WheelSizes::parse(ss);
             }
         }
         if(compatibility){

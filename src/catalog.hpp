@@ -166,15 +166,16 @@ inline bool prepare(Bytes& b,bool model){
     return model ? (frames && geoms && atoms==count) : tex==count;
 }
 
-// A swap lives only between the before/after callbacks of one CEntity::Render.
-template<class Clump> struct Draw {
-    Clump** slot=nullptr;
-    Clump* original=nullptr;
-    bool begin(Clump*& current,Clump* visual){
-        if(slot||!current||!visual)return false;
-        slot=&current;original=current;current=visual;return true;
+struct WheelSizes {
+    float front=0, rear=0;
+    // vehicles.ide, after the vehicle type. Flags may be hex without a prefix.
+    static WheelSizes parse(std::istream& in){
+        std::string field;
+        for(int i=0;i<8;++i)if(!(in>>field))return {};
+        float f,r;
+        if(!(in>>f>>r)||!(f>=.2f && f<=3.f && r>=.2f && r<=3.f))return {};
+        return {f,r};
     }
-    void end(){if(slot)*slot=original;slot=nullptr;original=nullptr;}
 };
 }
 

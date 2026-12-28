@@ -1,4 +1,4 @@
-# SyncMP 1.4.1
+# SyncMP 1.4.2
 
 **By [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
@@ -64,6 +64,12 @@ SyncMP/
 Replacements are visual. Every PC needs its own files and matching rules to display the same appearances. Manual outfit changes affect your own screen. Vehicles retain the game's physics, collision and ID. Moving parts, damage and tuning require compatible model hierarchies and materials.
 
 The viewer allows you to inspect, rotate, zoom with the mouse wheel and compare models. It supports TXD textures using DXT1, DXT3 and DXT5.
+
+### Troubleshooting vehicles
+
+With the game closed, replace `SyncMP.asi` and restart GTA. The `/rld` command reloads your library, not the plugin. Open **F9**, rotate the car and check the cabin and all four wheels. Version 1.4.2 draws glass separately and raises the preview limit to 600,000 triangles. In game, SyncMP uses the front and rear sizes in `data/vehicles.ide` to correct wheel scale on compatible cars. GTA keeps control of tuning parts, seats and character animations.
+
+If you still see an empty cabin or a warning such as `0x6E7`, compare the same vehicle with its replacement disabled in F9. Try it stock and with the same upgrade. Report the base model, part, SA-MP version and which combination triggers the issue. A DFF must include the interior geometry. File size alone cannot tell you whether it does.
 
 ## Local packs
 

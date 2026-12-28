@@ -22,6 +22,7 @@ struct RwApi {
     API(RwTexDictionaryDestroy,0x7F36A0);
     API(RpClumpStreamRead,0x74B420);
     API(RpClumpDestroy,0x74A310);
+    API(RpClumpRender,0x749B20);
     API(RpAtomicClone,0x749E60);
     API(RpClumpAddAtomic,0x74A490);
     API(RpAtomicSetFrame,0x74BF20);
@@ -32,6 +33,7 @@ struct RwApi {
     void (*endCommon)()=reinterpret_cast<void(*)()>(0x4C75C0);
     char* (*node)(RwFrame*)=reinterpret_cast<char*(*)(RwFrame*)>(0x72FB30);
     int (*flags)(RpAtomic*)=reinterpret_cast<int(*)(RpAtomic*)>(0x732370);
+    int (*modelId)(RpAtomic*)=reinterpret_cast<int(*)(RpAtomic*)>(0x732250);
     RpAtomic* (*env)(RpAtomic*,void*)=reinterpret_cast<RpAtomic*(*)(RpAtomic*,void*)>(0x4C9410);
     RpMaterial* (*paint)(RpMaterial*,void*)=reinterpret_cast<RpMaterial*(*)(RpMaterial*,void*)>(0x4C8220);
 };
@@ -73,7 +75,7 @@ template<class Fn> void eachFrame(RwFrame* f,Fn& cb){
 }
 inline bool wheel(const std::string& s){return s.starts_with("wheel_")&&s.ends_with("_dummy");}
 inline bool movable(const std::string& s) {
-    return s.ends_with("_dummy") || s=="wheel_front" || s=="wheel_rear" ||
+    return (s.ends_with("_dummy") && s!="chassis_dummy") || s=="wheel_front" || s=="wheel_rear" ||
         s=="forks_front"||s=="forks_rear"||s=="rudder"||s=="moving_rotor"||
         s=="static_rotor"||s=="moving_rotor2"||s=="static_rotor2"||
         s=="prop_static"||s=="prop_blur";
@@ -92,7 +94,34 @@ struct Part {
     RwFrame* src=nullptr;
     unsigned state=0;
     bool hasDamage=false;
+    float diameter=0;
+    void scaleWheel(WheelSizes sizes){
+        const float target=name=="wheel_rf_dummy"||name=="wheel_lf_dummy"?sizes.front:sizes.rear;
+        if(!tire || !target || !diameter)return;
+        auto& m=dst->modelling;
+        auto length=[](RwV3d v){return std::sqrt(v.x*v.x+v.y*v.y+v.z*v.z);};
+        // The live matrix can already carry a wheel upgrade's scale. Normalize
+        // once against the replacement mesh, retaining spin, steering and tilt.
+        const float actual=diameter*std::max(length(m.up),length(m.at));
+        if(!(actual>.01f))return;
+        const float k=target/actual;
+        if(!(k>=.45f && k<=2.2f) || std::abs(k-1.f)<.06f)return;
+        for(auto v:{&m.right,&m.up,&m.at}){v->x*=k;v->y*=k;v->z*=k;}
+        m.flags&=~(rwMATRIXTYPEMASK|rwMATRIXINTERNALIDENTITY);
+    }
 };
+inline float wheelDiameter(const RpGeometry* g){
+    if(!g || !g->morphTarget || !g->morphTarget->verts ||
+        g->numVertices<3 || g->numVertices>65535)return 0;
+    const auto* v=g->morphTarget->verts;
+    float ymin=v->y,ymax=ymin,zmin=v->z,zmax=zmin;
+    for(int i=1;i<g->numVertices;++i){
+        ymin=std::min(ymin,v[i].y);ymax=std::max(ymax,v[i].y);
+        zmin=std::min(zmin,v[i].z);zmax=std::max(zmax,v[i].z);
+    }
+    const float y=ymax-ymin,z=zmax-zmin;
+    return y>.1f && z>.1f && y<4 && z<4 && std::abs(y-z)<.15f*std::max(y,z)?std::max(y,z):0;
+}
 struct Restore {void* where; uint32_t value;};
 static_assert(sizeof(Restore)==8);
 
@@ -105,7 +134,9 @@ struct Visual {
     size_t changed=0;
     bool texturesOnly=false;
     std::vector<std::pair<RpMaterial*,RwTexture*>> swapped;
-    std::vector<RpAtomic*> upgrades;
+    WheelSizes sizes;
+    std::vector<RpAtomic*> glass;
+    std::vector<RpMaterial*> translucent,solid;
     std::vector<RpMaterial*> plates;
     Visual()=default;
     Visual(const Visual&)=delete;
@@ -144,6 +175,7 @@ struct Visual {
         };
         eachFrame(root(clump),collect);
         RpAtomic* tire=nullptr;
+        Part* tireSource=nullptr;
         bool body=false;
         std::set<RpMaterial*> unique;
         eachAtomic(clump,[&](RpAtomic* a){
@@ -159,25 +191,41 @@ struct Visual {
             if(part){
                 part->objects.emplace_back(a,state);
                 if(state==2)part->hasDamage=true;
-                if(part->tire&&(!tire||name=="wheel"))tire=a;
+                if(part->tire && state!=2 && (!tire||name=="wheel")){tire=a;tireSource=part;}
             }
             rw.env(a,nullptr);
             auto& list=a->geometry->matList;
-            for(int i=0;i<list.numMaterials;++i)if(list.materials[i])unique.insert(list.materials[i]);
+            bool transparent=false;
+            for(int i=0;i<list.numMaterials;++i)if(auto m=list.materials[i]){
+                unique.insert(m);
+                if(m->color.alpha>0 && m->color.alpha<255)transparent=true;
+            }
+            if(transparent)glass.push_back(a);
         });
         const bool sedan=kind=="car"||kind=="mtruck"||kind=="quad";
         if(unique.empty()||(sedan&&(!body||!tire)))return false;
+        // GTA collapses the main wheel onto its dummy before cloning it.
+        // Leaving the original on the child applies a second transform to RF only.
+        if(sedan && frame(tire)!=tireSource->dst && node(frame(tire))=="wheel")
+            rw.RpAtomicSetFrameFn(tire,tireSource->dst);
         int wheels=0;
         for(auto& p:parts)if(p.tire){
             ++wheels;
-            if(!p.objects.empty()||!tire)continue;
-            auto* copy=rw.RpAtomicCloneFn(tire);
-            if(!copy)return false;
-            rw.RpAtomicSetFrameFn(copy,p.dst);
-            rw.RpClumpAddAtomicFn(clump,copy);
-            p.objects.emplace_back(copy,0);
+            if(p.objects.empty()&&tire){
+                auto* copy=rw.RpAtomicCloneFn(tire);
+                if(!copy)return false;
+                rw.RpAtomicSetFrameFn(copy,p.dst);
+                rw.RpClumpAddAtomicFn(clump,copy);
+                p.objects.emplace_back(copy,0);
+            }
+            for(auto [a,variant]:p.objects)if(variant!=2)
+                p.diameter=std::max(p.diameter,wheelDiameter(a->geometry));
         }
         mats.assign(unique.begin(),unique.end());
+        for(auto m:mats){
+            if(m->color.alpha==255)solid.push_back(m);
+            else if(m->color.alpha)translucent.push_back(m);
+        }
         changes.resize(4*mats.size()+1);
         for(auto* m:mats)if(m->texture && !_strnicmp(m->texture->name,"carplate",8))plates.push_back(m);
         return !sedan || wheels>=4;
@@ -187,7 +235,6 @@ struct Visual {
         RwTexture* plate=nullptr;
         eachAtomic(current,[&](RpAtomic* a){
             if(!a->geometry || !(a->object.object.flags&rpATOMICRENDER))return;
-            if(!texturesOnly && (rw.flags(a)&0x800))upgrades.push_back(a);
             auto& ml=a->geometry->matList;
             for(int i=0;i<ml.numMaterials;i++){
                 auto* m=ml.materials[i];if(!m||!m->texture)continue;
@@ -205,18 +252,20 @@ struct Visual {
         auto match=[&](RwFrame* f){
             char* name=rw.node(f);
             if(!name || !*name)return;
-            for(auto& p:parts)if(!_strnicmp(name,p.name.c_str(),24)){p.src=f;break;}
+            for(auto& p:parts)if(!p.src&&!_strnicmp(name,p.name.c_str(),24)){p.src=f;break;}
         };
         eachFrame(root(current),match);
         eachAtomic(current,[&](RpAtomic* a){
             auto* f=frame(a);
-            for(auto& p:parts)if(f && p.src==f){
+            // Some loaders leave _ok / _dam or a tuned wheel on a child node.
+            // Prefer the nearest matching animated parent in either hierarchy.
+            for(;f&&f!=root(current);f=parent(f))for(auto& p:parts)if(p.src==f){
                 p.state|=4; // This frame has a counterpart in the game.
                 if(a->object.object.flags&rpATOMICRENDER){
                     p.state|=8;
                     p.state|=rw.flags(a)&3;
                 }
-                break;
+                return;
             }
         });
         for(auto& p:parts){
@@ -229,12 +278,12 @@ struct Visual {
                 if(p.tire)m.pos.z=z;
                 m.flags&=~rwMATRIXINTERNALIDENTITY;
             }
+            p.scaleWheel(sizes);
             const bool damaged=(p.state&2)&&!(p.state&1)&&p.hasDamage;
             for(auto [a,variant]:p.objects){
                 const bool absent=(p.state&12)==4;
                 visible(a,!absent&&(variant==0||variant==(damaged?2u:1u)));
             }
-            p.src=nullptr;
         }
         root(clump)->modelling=*rw.RwFrameGetLTMFn(root(current));
         rw.RwFrameUpdateObjectsFn(root(clump));
@@ -245,11 +294,20 @@ struct Visual {
         for(auto* m:mats)rw.paint(m,&cursor);
         changed=cursor-changes.data();
     }
-    void renderUpgrades(){
-        for(auto a:upgrades)if(a->renderCallBack)a->renderCallBack(a);
+    void previewPose(){
+        for(auto& p:parts){
+            auto& m=p.dst->modelling;
+            m=p.bind;
+            if(p.tire && p.name.starts_with("wheel_l") && m.right.x>0){
+                for(auto v:{&m.right,&m.up}){v->x=-v->x;v->y=-v->y;v->z=-v->z;}
+                m.flags&=~rwMATRIXINTERNALIDENTITY;
+            }
+            p.scaleWheel(sizes);
+            for(auto [a,variant]:p.objects)visible(a,variant!=2);
+        }
     }
     void reset(){
-        upgrades.clear();
+        for(auto& p:parts)p.src=nullptr;
         for(auto i=swapped.rbegin();i!=swapped.rend();++i)i->first->texture=i->second;
         swapped.clear();
         while(changed){auto& e=changes[--changed];std::memcpy(e.where,&e.value,4);}

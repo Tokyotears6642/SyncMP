@@ -1,4 +1,4 @@
-# SyncMP 1.4.1
+# SyncMP 1.4.2
 
 **Por [Tokyotears6642](https://github.com/Tokyotears6642)** · GTA San Andreas + SA-MP
 
@@ -64,6 +64,12 @@ SyncMP/
 Los reemplazos son visuales. Cada PC necesita sus propios archivos y reglas para mostrar los mismos aspectos. Las elecciones manuales de outfit afectan a tu pantalla. Los vehículos conservan la física, colisiones e ID del juego; para las partes móviles, daños y tuning se necesitan modelos con jerarquías y materiales compatibles.
 
 El visor permite inspeccionar el modelo, rotarlo, acercarlo con la rueda y comparar entradas. Es compatible con texturas TXD DXT1, DXT3 y DXT5.
+
+### Si un auto se ve mal
+
+Con el juego cerrado, reemplazá `SyncMP.asi` y volvé a abrir GTA. El comando `/rld` recarga la biblioteca. Para actualizar el complemento hace falta reiniciar el juego. Abrí **F9**, girá el auto y revisá la cabina y las cuatro ruedas. La 1.4.2 dibuja los vidrios por separado y sube el límite del visor a 600.000 triángulos. En partida, SyncMP usa las medidas de cada eje de `data/vehicles.ide` para corregir la escala de las ruedas en autos compatibles. GTA sigue controlando el tuning, los asientos y las animaciones del personaje.
+
+Si seguís viendo la cabina vacía o un aviso como `0x6E7`, desactivá ese reemplazo en F9 y compará el mismo auto. Probalo de fábrica y con la misma pieza de tuning. Al reportarlo, indicá el modelo base, la pieza, la versión de SA-MP y en qué combinación falla. El interior tiene que estar modelado en el DFF. El peso del archivo por sí solo no alcanza para saberlo.
 
 ## Paquetes locales
 

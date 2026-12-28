@@ -1,4 +1,4 @@
-# Contribuir y compilar SyncMP 1.4.1
+# Contribuir y compilar SyncMP 1.4.2
 
 [English](CONTRIBUTING.en.md) · [Volver al README](README.md)
 
@@ -43,8 +43,12 @@ El script comprueba selección de la biblioteca por personaje y servidor, persis
 .\tests\test_packs.cmd
 .\tests\test_updates.cmd
 .\tests\test_input.cmd
+.\tests\test_vehicle_draw.cmd
+.\tests\test_showroom_vehicle.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+Para cambios en autos, ejecutá las dos pruebas de vehículos. Cubren piezas de tuning nativas, cambios durante el dibujo, escala de ruedas, profundidad del vidrio, restauración del estado gráfico y un modelo sintético de 467.500 triángulos. En partida, compará el mismo auto con y sin reemplazo, antes y después del tuning y al volver a entrar en el área.
 
 La prueba de entrada usa una ventana oculta. Comprueba que SA-MP recibe F7 y F8 una sola vez, incluso con el menú abierto, y que F9 y el registro de chat siguen funcionando.
 

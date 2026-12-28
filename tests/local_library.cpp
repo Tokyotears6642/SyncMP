@@ -16,7 +16,9 @@ int main(){
         for(auto ext:{".dff",".txd"})std::ofstream(root/(name+ext))<<"test";
     };
     fs::create_directory(game/"data");
-    std::ofstream(game/"data/vehicles.ide")<<"560, sultan, sultan, car\n";
+    std::ofstream(game/"data/vehicles.ide")
+        <<"560, sultan, sultan, car, SULTAN, SULTAN, null, richfamily, 7, 0, 0, -1, 0.7, 0.71, 1\n"
+        <<"562, elegy, elegy, car\n";
     asset("Characters/Ana/Skins/default");
     asset("Characters/Ana/Skins/formal");
     asset("Characters/Ana/Vehicles/sultan");
@@ -40,6 +42,8 @@ int main(){
     std::ofstream(root/"Inbox/Ana.syncpack")<<"test";
     Library lib,other;
     lib.scan(game,root,"localhost:7777",true);
+    assert(lib.wheels.at(560).front==.7f && lib.wheels.at(560).rear==.71f);
+    assert(!lib.wheels.at(562).front && !lib.wheels.at(562).rear);
     other.scan(game,root,"other:7777",false);
     assert(lib.covers.size()==1&&lib.covers.at("book.JPG").second==5);
     ui::PackDraft draft{"Ana","Outfit","Test","1.0","book.JPG",{"vehicles/ana/560","accessories/ana/watch"}};

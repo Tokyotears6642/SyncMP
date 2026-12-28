@@ -1,4 +1,4 @@
-# Contributing to and building SyncMP 1.4.1
+# Contributing to and building SyncMP 1.4.2
 
 [Español](CONTRIBUTING.md) · [Back to README](README.en.md)
 
@@ -43,8 +43,12 @@ This script checks character- and server-specific library selection, vehicle per
 .\tests\test_packs.cmd
 .\tests\test_updates.cmd
 .\tests\test_input.cmd
+.\tests\test_vehicle_draw.cmd
+.\tests\test_showroom_vehicle.cmd
 py -3.11 -m unittest discover -s service -p test_syncmp.py
 ```
+
+For vehicle changes, run both vehicle tests. They cover native tuning attachments, changes during drawing, wheel scaling, glass depth, render state restoration and a synthetic 467,500-triangle preview. In game, compare the same car with and without a replacement, before and after tuning and after streaming it back in.
 
 The input test uses a hidden window to check that SA-MP receives F7 and F8 events exactly once, even with the menu open. It also verifies F9 and chat logging.
 

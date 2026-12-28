@@ -8,6 +8,7 @@
 #include "client.hpp"
 #include "library.hpp"
 #include "showroom.hpp"
+#include "vehicle_draw.hpp"
 #include "chatlog.hpp"
 #include "chatui.hpp"
 #include "settings.hpp"
@@ -67,7 +68,8 @@ struct Runtime {
     std::unordered_map<void*,void*> ownedObjects;
     std::deque<std::pair<std::string,ui::Item>> actions;
     showroom::Screen screen;
-    Draw<RpClump> draw;
+    VehicleDraw draw;
+    VehiclePass vehiclePass;
     Visual* carDraw=nullptr;
     unsigned carDepth=0;
     std::set<std::string> warnings;
@@ -212,6 +214,7 @@ struct Runtime {
                 bool good=false;Loaded l{now,a.bytes};
                 if(a.cat=="vehicles"){
                     l.car=std::make_unique<Visual>();
+                    if(auto w=library.wheels.find(a.id);w!=library.wheels.end())l.car->sizes=w->second;
                     good=l.car->load(data.model,data.tex,library.kinds[a.id],a.dff.empty(),options.gameTxd);
                 }else good=actors::loadMemory(a.key,data.model,data.tex,a.cat=="skins");
                 if(good){
@@ -308,7 +311,7 @@ struct Runtime {
     void car(void* obj){
         if(carDepth++||!canDraw()||!state.cars||!obj)return;
         auto raw=static_cast<unsigned char*>(obj);
-        auto& current=*reinterpret_cast<RpClump**>(raw+0x18);
+        auto* current=*reinterpret_cast<RpClump**>(raw+0x18);
         auto id=*reinterpret_cast<uint16_t*>(raw+0x22);
         if(!current||current->object.type!=rpCLUMP||!rootOf(current)||!library.kinds.contains(id))return;
         auto v=(state.persist||state.plates||options.plate)?client::vehicle(obj):client::Vehicle{};
@@ -338,15 +341,19 @@ struct Runtime {
         auto k=parking.select(library,obj,id,v.id,v.identity,driver.nick,v.plate,state.persist,state.plates);
         auto item=request(k);if(!item||!item->car)return;
         auto& model=*item->car;
-        carDraw=&model;
         model.sync(current,plate);
-        if(!model.texturesOnly&&draw.begin(current,model.clump)&&options.ivf)model.colors();
+        if(model.texturesOnly){carDraw=&model;return;}
+        if(draw.begin(current,model)){
+            if(options.ivf)model.colors();
+            vehiclePass.render(model,gameDevice());
+        }
+        model.reset();
     }
     static RwFrame* rootOf(RpClump* c){return cars::root(c);}
-    void endCar(){
+    void endCar(void* obj){
         if(!carDepth||--carDepth)return;
-        draw.end();
-        if(carDraw){carDraw->renderUpgrades();carDraw->reset();carDraw=nullptr;}
+        if(draw.original)draw.end(obj?*reinterpret_cast<RpClump**>(static_cast<unsigned char*>(obj)+0x18):nullptr);
+        if(carDraw){carDraw->reset();carDraw=nullptr;}
         for(auto [m,t]:plateRestore)m->texture=t;
         plateRestore.clear();
     }
@@ -358,7 +365,8 @@ struct Runtime {
         if(screen.key!=key&&screen.loading!=key)screen.clear();
         if(auto p=request(key,true)){
             auto clump=p->car?p->car->clump:actors::preview(key);
-            screen.draw(key,clump,it->second.cat=="skins",it->second.dff,it->second.txd);
+            if(p->car&&clump&&screen.key!=key)p->car->previewPose();
+            screen.draw(key,clump,it->second.cat=="skins",it->second.cat=="vehicles",it->second.dff,it->second.txd);
         }
     }
     void choose(const Asset& asset){

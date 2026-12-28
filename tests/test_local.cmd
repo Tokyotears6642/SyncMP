@@ -12,3 +12,5 @@ py -3.11 -m unittest discover -s service -p test_syncmp.py || exit /b 1
 call tests\test_packs.cmd || exit /b 1
 call tests\test_updates.cmd || exit /b 1
 call tests\test_input.cmd || exit /b 1
+call tests\test_showroom_vehicle.cmd || exit /b 1
+call tests\test_vehicle_draw.cmd || exit /b 1

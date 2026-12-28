@@ -78,6 +78,16 @@ struct Screen {
             xUp=hi.x-lo.x>1.15f*std::max(hi.z-lo.z,hi.y-lo.y);
         }
         RwV3d mn{1e6f,1e6f,1e6f},mx{-1e6f,-1e6f,-1e6f};
+        // One wheel mesh may be instanced four times. Count the displayed
+        // triangles, including clones, before allocating in the 32-bit client.
+        constexpr size_t faceLimit=600000;
+        size_t count=0;
+        eachAtomic(c,[&](RpAtomic* a){
+            auto g=a->geometry;
+            if((a->object.object.flags&rpATOMICRENDER)&&g&&g->numTriangles>0&&g->numTriangles<=120000)
+                count=std::min(faceLimit,count+size_t(g->numTriangles));
+        });
+        faces.reserve(count);
         size_t used=0;
         for(auto& [name,t]:source.maps)used+=t.pixels.size()*4;
         eachAtomic(c,[&](RpAtomic* a){
@@ -104,7 +114,7 @@ struct Screen {
                     if(it->second.w)textures[i]=&it->second;
                 }
             }
-            for(int i=0;i<g->numTriangles&&faces.size()<400000;++i){
+            for(int i=0;i<g->numTriangles&&faces.size()<faceLimit;++i){
                 auto& tri=g->triangles[i];if(tri.matIndex>=g->matList.numMaterials)continue;
                 auto* m=g->matList.materials[tri.matIndex];if(!m)continue;
                 Face face{};face.tint=m->color;
@@ -132,7 +142,15 @@ struct Screen {
         center={(mx.x+mn.x)/2,(mx.y+mn.y)/2,(mx.z+mn.z)/2};
         size=std::max({mx.z-mn.z,mx.x-mn.x,mx.y-mn.y,.001f});
     }
-    void render(D3DLOCKED_RECT pixels,float yaw,float zoom){
+    static DWORD blend(DWORD src,DWORD dst){
+        unsigned a=(src>>24)*255,b=(dst>>24)*(255-(src>>24)),sum=a+b;
+        auto ch=[&](int shift){return (a*((src>>shift)&255)+b*((dst>>shift)&255)+sum/2)/sum;};
+        return D3DCOLOR_ARGB((sum+127)/255,ch(16),ch(8),ch(0));
+    }
+    void render(D3DLOCKED_RECT pixels,float yaw,float zoom,bool vehicle=false){
+        struct Layer {float z;DWORD color;int next;};
+        std::vector<int> heads(vehicle?N*N:0,-1);
+        std::vector<Layer> layers;
         depth.assign(N*N,1e12f);
         yaw+=front;
         for(int i=0;i<N;i++)memset((char*)pixels.pBits+i*pixels.Pitch,0,N*4);
@@ -153,16 +171,51 @@ struct Screen {
                 float k=((b.x-a.x)*(y-a.y)-(x-a.x)*(b.y-a.y))/det;
                 float i=1-j-k;if(i<-.0001f||j<-.0001f||k<-.0001f)continue;
                 float z=i*a.z+j*b.z+k*c.z;
-                if(z>=depth[y*N+x])continue;
+                int at=y*N+x;
+                if(z>=depth[at])continue;
                 auto px=f.tx?f.tx->sample(i*a.u+j*b.u+k*c.u,i*a.v+j*b.v+k*c.v):RwRGBA{255,255,255,255};
-                int alpha=px.alpha*f.tint.alpha/255;if(alpha<65)continue;
-                depth[y*N+x]=z;float l=(i*a.light+j*b.light+k*c.light)/255.f;
+                int alpha=px.alpha*f.tint.alpha/255;if(alpha<(vehicle?1:65))continue;
+                float l=(i*a.light+j*b.light+k*c.light)/255.f;
                 auto ch=[&](float v){return std::clamp(int(l*v),0,255);};
-                ((DWORD*)((char*)pixels.pBits+y*pixels.Pitch))[x]=D3DCOLOR_ARGB(alpha,ch(px.red*f.tint.red),ch(px.green*f.tint.green),ch(px.blue*f.tint.blue));
+                DWORD color=D3DCOLOR_ARGB(alpha,ch(px.red*f.tint.red),ch(px.green*f.tint.green),ch(px.blue*f.tint.blue));
+                if(vehicle&&alpha<255){
+                    // Order the glass fragments per pixel, from far to near. Keep
+                    // coincident faces (including shared edges) from darkening twice.
+                    // Keep at most eight nearest layers per pixel in the x86 client.
+                    // Reuse the farthest slot instead of growing on coplanar mods.
+                    int* link=&heads[at];
+                    int count=0;
+                    for(int i=*link;i>=0;i=layers[i].next)++count;
+                    while(*link>=0&&layers[*link].z>z+1e-5f)link=&layers[*link].next;
+                    if(*link>=0&&fabsf(layers[*link].z-z)<=1e-5f)continue;
+                    if(count>=8){
+                        if(link==&heads[at])continue;
+                        int slot=heads[at];
+                        if(link==&layers[slot].next){
+                            layers[slot]={z,color,*link};
+                        }else{
+                            heads[at]=layers[slot].next;
+                            layers[slot]={z,color,*link};*link=slot;
+                        }
+                        continue;
+                    }
+                    int next=*link;
+                    *link=int(layers.size());
+                    layers.push_back({z,color,next});
+                }else{
+                    depth[at]=z;
+                    ((DWORD*)((char*)pixels.pBits+y*pixels.Pitch))[x]=color;
+                }
             }
         }
+        if(vehicle)for(int y=0;y<N;++y)for(int x=0;x<N;++x){
+            int at=y*N+x;
+            auto& dst=((DWORD*)((char*)pixels.pBits+y*pixels.Pitch))[x];
+            for(int layer=heads[at];layer>=0;layer=layers[layer].next)
+                if(layers[layer].z<depth[at])dst=blend(layers[layer].color,dst);
+        }
     }
-    void draw(const std::string& name,RpClump* clump,bool skin,const fs::path& dff,const fs::path& txd){
+    void draw(const std::string& name,RpClump* clump,bool skin,bool vehicle,const fs::path& dff,const fs::path& txd){
         if(!clump){clear();return;}
         auto& u=ui::state;
         if(key!=name){
@@ -189,7 +242,7 @@ struct Screen {
         if(FAILED(dev->CreateOffscreenPlainSurface(N,N,D3DFMT_A8R8G8B8,D3DPOOL_SYSTEMMEM,&stage,nullptr)))return;
         D3DLOCKED_RECT pixels{};
         if(SUCCEEDED(stage->LockRect(&pixels,nullptr,0))){
-            render(pixels,u.yaw,u.zoom);stage->UnlockRect();
+            render(pixels,u.yaw,u.zoom,vehicle);stage->UnlockRect();
             if(SUCCEEDED(target->GetSurfaceLevel(0,&dst))){
                 if(SUCCEEDED(dev->UpdateSurface(stage,nullptr,dst,nullptr))){
                     lastYaw=u.yaw;lastZoom=u.zoom;u.preview=target;

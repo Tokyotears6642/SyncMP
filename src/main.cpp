@@ -181,7 +181,7 @@ void afterObject(CObject* object){
 void beforePed(CPed* p){if(app)app->ped(p);}
 void afterPed(CPed* p){if(app)actors::after(p);}
 void beforeCar(CVehicle* car){if(app)app->car(car);}
-void afterCar(CVehicle*){if(app)app->endCar();}
+void afterCar(CVehicle* car){if(app)app->endCar(car);}
 void destroyed(CVehicle* car){if(app)app->parking.clear(car);}
 // Ambos eventos se ejecutan en el hilo del juego. Algunos clientes siguen
 // dibujando la interfaz pero no entregan gameProcessEvent al complemento.
